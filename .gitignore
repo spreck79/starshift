@@ -1,0 +1,21 @@
+# Claude settings and rules
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Personal settings and tweaks
+*.local.*
+.vscode/
+
+# Working files (not published)
+scratch/
+shortcuts/
+docs/handoff.md
+docs/private/
+exports/
+
+# Tooling and secrets
+node_modules/
+dist/
+build/
+.env

@@ -1,0 +1,84 @@
+/* spreck79 — generated from tokens.json */
+:root, [data-theme="prairie"] {
+  --surface: #f2ebdd; /* Page background. Dark: walnut black. */
+  --surface-alt: #e4d8c1; /* Cards, panels, alternating bands. */
+  --ink: #2e2620; /* Main text on surface and surface-alt. Dark: plaster cream. */
+  --ink-muted: #5e5245; /* Secondary text and captions on surface or surface-alt. */
+  --line: #c9b897; /* Hairlines, dividers, input borders (decorative, not for meaning). */
+  --primary: #9e3324; /* Brick red. The logo's 79 and top stripe, buttons, links; as text on surface. Dark: lifted brick, 5.3:1 or better on both surfaces. */
+  --on-primary: #f2ebdd; /* Text and marks on primary fills. Dark: walnut text on the lifted brick. */
+  --secondary: #c08a2e; /* Ochre. The logo's middle stripe, fills. Never text on the light surface (too light); fine as text in dark. */
+  --accent: #5f6e41; /* Sage. Highlights, badges, small touches; fine as text on surface in both themes. */
+  --pop: #3e5c6b; /* Slate. The logo's "spreck" and bottom stripe, large dark fields; as text on surface, or surface-colored text on it. Dark: light slate for text and logo strokes on dark backgrounds. */
+}
+[data-theme="dark"] {
+  --surface: #171310;
+  --surface-alt: #241e19;
+  --ink: #f2ebdd;
+  --ink-muted: #cdbfa3;
+  --line: #3d342b;
+  --primary: #e0735c;
+  --on-primary: #1a1613;
+  --secondary: #d9a441;
+  --accent: #a9b884;
+  --pop: #8fb0bf;
+}
+:root {
+  --space-2: 8px; /* Tight gaps: icon to label, chip padding. */
+  --space-4: 16px; /* Card padding, stack gaps. */
+  --space-6: 24px; /* Section gutters, cover insets. */
+  --space-12: 48px; /* Between major sections; stripe width. */
+  --radius-sm: 2px; /* Default corner: crisp, nearly square. Inputs, tags, cards. */
+  --radius-md: 8px; /* Cards, buttons, panels. */
+  --radius-arch: 999px; /* Pills and discs only. Prairie favors square corners. */
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: "Trebuchet MS", "Segoe UI", Verdana, system-ui, sans-serif;
+  --text-display: 700 72px/76px var(--font-display);
+  --text-h1: 700 44px/50px var(--font-display);
+  --text-h2: 600 26px/32px var(--font-sans);
+  --text-body: 400 17px/26px var(--font-sans);
+  --text-small: 400 14px/20px var(--font-sans);
+  --text-label: 700 13px/16px var(--font-sans);
+}
+.display {
+  font-family: var(--font-display);
+  font-size: 72px;
+  line-height: 76px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.h1 {
+  font-family: var(--font-display);
+  font-size: 44px;
+  line-height: 50px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.h2 {
+  font-family: var(--font-sans);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.small {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+}

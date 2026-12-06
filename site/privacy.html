@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Starshift Privacy</title>
+<meta name="description" content="What Starshift collects, and what it doesn't.">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="images/starshift-icon-180.png">
+<script>
+(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("s79-theme"); } catch (e) {}
+  var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.setAttribute("data-theme", saved || (dark ? "dark" : "prairie"));
+})();
+</script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page">
+<header class="top">
+  <div class="stripes" aria-hidden="true"><span class="s1"></span><span class="s2"></span><span class="s3"></span></div>
+  <div class="bar">
+    <h1>Privacy</h1>
+    <a class="tool-btn" href="index.html">Back to the game</a>
+  </div>
+</header>
+<main class="doc">
+  <p class="lead">Starshift collects as little as possible. You can play without giving anything at all.</p>
+
+  <h2>If you submit a high score</h2>
+  <p>Only when you choose to type a nickname and press <b>Submit</b>, the game sends:</p>
+  <ul>
+    <li>your nickname</li>
+    <li>your score and the loop you reached</li>
+    <li>the date and time</li>
+  </ul>
+  <p>These are saved in a Google Sheet kept by spreck79. The top 10 nicknames and scores are shown to everyone who plays.</p>
+  <p><b>Please don't use your real name.</b> Pick a made-up nickname. Hateful, bullying and rude nicknames are refused.</p>
+
+  <h2>Google</h2>
+  <p>Scores are sent through Google Apps Script. To deliver them, Google may handle technical details such as your IP address, under the <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>.</p>
+
+  <h2>Hosting</h2>
+  <p>The game is hosted on GitHub Pages. GitHub may log visitors' IP addresses for security, under the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a>.</p>
+
+  <h2>Saved on your device only</h2>
+  <p>Your browser remembers your best score, your last nickname, and your light or dark and sound choices. These stay on your device and are never sent anywhere. Clearing this site's data in your browser removes them.</p>
+
+  <h2>What we don't do</h2>
+  <ul>
+    <li>No accounts, email addresses or real names</li>
+    <li>No ads, no tracking and no analytics</li>
+    <li>The game sets no cookies</li>
+    <li>Comfort mode never sends anything</li>
+  </ul>
+
+  <h2>Removing a score</h2>
+  <p>To have a nickname and score removed, email <a href="mailto:info@spreck79.com">info@spreck79.com</a> with the nickname and roughly when you played.</p>
+
+  <p class="note">Last updated 6 December 2026.</p>
+</main>
+<footer>
+  <a class="s79-light" href="https://spreck79.com" aria-label="A side quest by spreck79" style="display:inline-flex;align-items:center;gap:8px;font:13px/1 'Trebuchet MS','Segoe UI',Verdana,sans-serif;color:#5E5245;text-decoration:none;white-space:nowrap">A side quest by <svg aria-hidden="true" focusable="false" style="height:28px;width:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="29.98 7.84 220.04 134.32"><rect x="35.98" y="105.14" width="132.59" height="6.00" fill="#9E3324"/><rect x="35.98" y="115.14" width="132.59" height="4.00" fill="#C08A2E"/><rect x="35.98" y="123.14" width="132.59" height="9.00" fill="#3E5C6B"/><g transform="translate(40.0 17.9) scale(0.8929)"><g fill="none" stroke="#3E5C6B" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 34.0 Q2.0 41.0 9.0 41.0 L21.0 41.0 Q28.0 41.0 28.0 48.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L2.0 60.0"/></g><g transform="translate(40 0)"><path d="M2.0 72.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 37.0 Q28.0 44.0 21.0 44.0 L2.0 44.0"/></g><g transform="translate(80 0)"><path d="M2.0 60.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L24.0 22.0"/></g><g transform="translate(116 0)"><path d="M28.0 60.0 L9.0 60.0 Q2.0 60.0 2.0 53.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 34.0 Q28.0 41.0 21.0 41.0 L2.0 41.0"/></g><g transform="translate(156 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 53.0 Q2.0 60.0 9.0 60.0 L28.0 60.0"/></g><g transform="translate(196 0)"><path d="M2.0 0.0 L2.0 60.0"/><path d="M28.0 22.0 L14.9 35.1 Q10.0 40.0 14.7 45.2 L28.0 60.0"/></g></g></g><g transform="translate(179.3 78.6) scale(0.8929)"><g fill="none" stroke="#9E3324" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M0.0 4.0 L22.0 4.0 Q28.0 4.0 28.0 10.0 L28.0 10.0 Q28.0 16.0 26.2 21.7 L14.0 60.0"/></g><g transform="translate(40 0)"><path d="M28.0 32.0 L9.0 32.0 Q2.0 32.0 2.0 25.0 L2.0 11.0 Q2.0 4.0 9.0 4.0 L21.0 4.0 Q28.0 4.0 28.0 11.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L4.0 60.0"/></g></g></g></svg></a>
+  <a class="s79-dark" href="https://spreck79.com" aria-label="A side quest by spreck79" style="display:inline-flex;align-items:center;gap:8px;font:13px/1 'Trebuchet MS','Segoe UI',Verdana,sans-serif;color:#CDBFA3;text-decoration:none;white-space:nowrap">A side quest by <svg aria-hidden="true" focusable="false" style="height:28px;width:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="29.98 7.84 220.04 134.32"><rect x="35.98" y="105.14" width="132.59" height="6.00" fill="#E0735C"/><rect x="35.98" y="115.14" width="132.59" height="4.00" fill="#D9A441"/><rect x="35.98" y="123.14" width="132.59" height="9.00" fill="#8FB0BF"/><g transform="translate(40.0 17.9) scale(0.8929)"><g fill="none" stroke="#8FB0BF" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 34.0 Q2.0 41.0 9.0 41.0 L21.0 41.0 Q28.0 41.0 28.0 48.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L2.0 60.0"/></g><g transform="translate(40 0)"><path d="M2.0 72.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 37.0 Q28.0 44.0 21.0 44.0 L2.0 44.0"/></g><g transform="translate(80 0)"><path d="M2.0 60.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L24.0 22.0"/></g><g transform="translate(116 0)"><path d="M28.0 60.0 L9.0 60.0 Q2.0 60.0 2.0 53.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 34.0 Q28.0 41.0 21.0 41.0 L2.0 41.0"/></g><g transform="translate(156 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 53.0 Q2.0 60.0 9.0 60.0 L28.0 60.0"/></g><g transform="translate(196 0)"><path d="M2.0 0.0 L2.0 60.0"/><path d="M28.0 22.0 L14.9 35.1 Q10.0 40.0 14.7 45.2 L28.0 60.0"/></g></g></g><g transform="translate(179.3 78.6) scale(0.8929)"><g fill="none" stroke="#E0735C" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M0.0 4.0 L22.0 4.0 Q28.0 4.0 28.0 10.0 L28.0 10.0 Q28.0 16.0 26.2 21.7 L14.0 60.0"/></g><g transform="translate(40 0)"><path d="M28.0 32.0 L9.0 32.0 Q2.0 32.0 2.0 25.0 L2.0 11.0 Q2.0 4.0 9.0 4.0 L21.0 4.0 Q28.0 4.0 28.0 11.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L4.0 60.0"/></g></g></g></svg></a>
+</footer>
+</body>
+</html>

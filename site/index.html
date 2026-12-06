@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Starshift</title>
+<meta name="description" content="One game that keeps changing shape: snake, brick breaker, falling blocks, mine sweeper and a shooter. A spreck79 side quest.">
+<link rel="icon" href="favicon.png" type="image/png" sizes="32x32">
+<link rel="icon" href="images/starshift-icon-light.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
+<link rel="icon" href="images/starshift-icon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#3e5c6b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Starshift">
+<meta property="og:description" content="One game, five shapes. Grab the star and the board morphs: snake, bricks, blocks, mines and a shooter. A spreck79 side quest.">
+<meta property="og:image" content="images/starshift-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Starshift logo: one game, five shapes">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="images/starshift-icon-180.png">
+<script>
+/* spreck79 theme: follow the computer's light/dark setting unless the person picked one. Put this in <head>, before any CSS loads, so the page never flashes the wrong theme. */
+(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("s79-theme"); } catch (e) {}
+  var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.setAttribute("data-theme", saved || (dark ? "dark" : "prairie"));
+})();
+</script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="turn" role="alert"><strong>Turn your phone upright</strong><p>Starshift plays best standing tall. Your game is paused.</p></div>
+<header class="top">
+  <div class="stripes" aria-hidden="true"><span class="s1"></span><span class="s2"></span><span class="s3"></span></div>
+  <div class="bar">
+    <h1 class="logo"><svg class="icon s79-light" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L61.6 36.5 L93.8 37.6 L68.7 57.8 L77.2 89.4 L50 71 L22.8 89.4 L31.3 57.8 L6.2 37.6 L38.4 36.5 Z" fill="#C08A2E" stroke="#3E5C6B" stroke-width="7" stroke-linejoin="round"/></svg><svg class="icon s79-dark" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L61.6 36.5 L93.8 37.6 L68.7 57.8 L77.2 89.4 L50 71 L22.8 89.4 L31.3 57.8 L6.2 37.6 L38.4 36.5 Z" fill="#D9A441" stroke="#F2EBDD" stroke-width="7" stroke-linejoin="round"/></svg><img class="s79-light" src="images/starshift-logo.svg" alt="Starshift"><img class="s79-dark" src="images/starshift-logo-dark.svg" alt="Starshift"></h1>
+    <div class="tools">
+      <button class="tool-btn" id="sound" type="button" aria-label="Sound on or off">Sound on</button>
+      <button class="s79-theme-toggle" type="button" aria-label="Switch between light and dark">Dark</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hud" aria-label="Game status">
+    <div class="stats">
+      <div><span class="label">Score <em id="combo" class="combo"></em></span><strong id="score">0</strong></div>
+      <div><span class="label">Best</span><strong id="best">0</strong></div>
+      <div><span class="label">Lives</span><strong id="lives" class="lives" aria-label="3 lives"></strong></div>
+      <div><span class="label">Loop</span><strong id="loop">1</strong></div>
+    </div>
+    <ol class="track" id="track">
+      <li data-mode="snake">Snake</li>
+      <li data-mode="bricks">Bricks</li>
+      <li data-mode="blocks">Blocks</li>
+      <li data-mode="mines">Mines</li>
+      <li data-mode="shooter">Shooter</li>
+    </ol>
+    <div class="progress" aria-hidden="true"><span id="prog"></span></div>
+    <p class="goal" id="goal" aria-live="polite"></p>
+  </section>
+
+  <div class="stage" id="stage">
+    <canvas id="board" role="img" aria-label="Game board"></canvas>
+    <div class="overlay" id="overlay"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="pad" id="pad"></div>
+  <p class="keys">Arrows or WASD to move &middot; Space to launch, drop or open &middot; F to flag &middot; H for a hint &middot; P to pause</p>
+</main>
+
+<footer>
+  <a class="privacy-link" href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+  <a class="s79-light" href="https://spreck79.com" aria-label="A side quest by spreck79" style="display:inline-flex;align-items:center;gap:8px;font:13px/1 'Trebuchet MS','Segoe UI',Verdana,sans-serif;color:#5E5245;text-decoration:none;white-space:nowrap">A side quest by <svg aria-hidden="true" focusable="false" style="height:28px;width:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="29.98 7.84 220.04 134.32"><rect x="35.98" y="105.14" width="132.59" height="6.00" fill="#9E3324"/><rect x="35.98" y="115.14" width="132.59" height="4.00" fill="#C08A2E"/><rect x="35.98" y="123.14" width="132.59" height="9.00" fill="#3E5C6B"/><g transform="translate(40.0 17.9) scale(0.8929)"><g fill="none" stroke="#3E5C6B" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 34.0 Q2.0 41.0 9.0 41.0 L21.0 41.0 Q28.0 41.0 28.0 48.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L2.0 60.0"/></g><g transform="translate(40 0)"><path d="M2.0 72.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 37.0 Q28.0 44.0 21.0 44.0 L2.0 44.0"/></g><g transform="translate(80 0)"><path d="M2.0 60.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L24.0 22.0"/></g><g transform="translate(116 0)"><path d="M28.0 60.0 L9.0 60.0 Q2.0 60.0 2.0 53.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 34.0 Q28.0 41.0 21.0 41.0 L2.0 41.0"/></g><g transform="translate(156 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 53.0 Q2.0 60.0 9.0 60.0 L28.0 60.0"/></g><g transform="translate(196 0)"><path d="M2.0 0.0 L2.0 60.0"/><path d="M28.0 22.0 L14.9 35.1 Q10.0 40.0 14.7 45.2 L28.0 60.0"/></g></g></g><g transform="translate(179.3 78.6) scale(0.8929)"><g fill="none" stroke="#9E3324" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M0.0 4.0 L22.0 4.0 Q28.0 4.0 28.0 10.0 L28.0 10.0 Q28.0 16.0 26.2 21.7 L14.0 60.0"/></g><g transform="translate(40 0)"><path d="M28.0 32.0 L9.0 32.0 Q2.0 32.0 2.0 25.0 L2.0 11.0 Q2.0 4.0 9.0 4.0 L21.0 4.0 Q28.0 4.0 28.0 11.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L4.0 60.0"/></g></g></g></svg></a>
+  <a class="s79-dark" href="https://spreck79.com" aria-label="A side quest by spreck79" style="display:inline-flex;align-items:center;gap:8px;font:13px/1 'Trebuchet MS','Segoe UI',Verdana,sans-serif;color:#CDBFA3;text-decoration:none;white-space:nowrap">A side quest by <svg aria-hidden="true" focusable="false" style="height:28px;width:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="29.98 7.84 220.04 134.32"><rect x="35.98" y="105.14" width="132.59" height="6.00" fill="#E0735C"/><rect x="35.98" y="115.14" width="132.59" height="4.00" fill="#D9A441"/><rect x="35.98" y="123.14" width="132.59" height="9.00" fill="#8FB0BF"/><g transform="translate(40.0 17.9) scale(0.8929)"><g fill="none" stroke="#8FB0BF" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 34.0 Q2.0 41.0 9.0 41.0 L21.0 41.0 Q28.0 41.0 28.0 48.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L2.0 60.0"/></g><g transform="translate(40 0)"><path d="M2.0 72.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 37.0 Q28.0 44.0 21.0 44.0 L2.0 44.0"/></g><g transform="translate(80 0)"><path d="M2.0 60.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L24.0 22.0"/></g><g transform="translate(116 0)"><path d="M28.0 60.0 L9.0 60.0 Q2.0 60.0 2.0 53.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 34.0 Q28.0 41.0 21.0 41.0 L2.0 41.0"/></g><g transform="translate(156 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 53.0 Q2.0 60.0 9.0 60.0 L28.0 60.0"/></g><g transform="translate(196 0)"><path d="M2.0 0.0 L2.0 60.0"/><path d="M28.0 22.0 L14.9 35.1 Q10.0 40.0 14.7 45.2 L28.0 60.0"/></g></g></g><g transform="translate(179.3 78.6) scale(0.8929)"><g fill="none" stroke="#E0735C" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M0.0 4.0 L22.0 4.0 Q28.0 4.0 28.0 10.0 L28.0 10.0 Q28.0 16.0 26.2 21.7 L14.0 60.0"/></g><g transform="translate(40 0)"><path d="M28.0 32.0 L9.0 32.0 Q2.0 32.0 2.0 25.0 L2.0 11.0 Q2.0 4.0 9.0 4.0 L21.0 4.0 Q28.0 4.0 28.0 11.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L4.0 60.0"/></g></g></g></svg></a>
+</footer>
+
+<script>
+/* spreck79 theme switch: remembers the choice; with no saved choice, keeps following the computer. */
+(function () {
+  var root = document.documentElement, btn = document.querySelector(".s79-theme-toggle");
+  var mq = window.matchMedia && matchMedia("(prefers-color-scheme: dark)");
+  function label() { if (btn) btn.textContent = root.getAttribute("data-theme") === "dark" ? "Light" : "Dark"; }
+  if (btn) btn.addEventListener("click", function () {
+    var next = root.getAttribute("data-theme") === "dark" ? "prairie" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("s79-theme", next); } catch (e) {}
+    label();
+  });
+  if (mq && mq.addEventListener) mq.addEventListener("change", function (e) {
+    var saved = null; try { saved = localStorage.getItem("s79-theme"); } catch (x) {}
+    if (!saved) { root.setAttribute("data-theme", e.matches ? "dark" : "prairie"); label(); }
+  });
+  label();
+})();
+</script>
+<script src="js/config.js"></script>
+<script src="js/names.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
