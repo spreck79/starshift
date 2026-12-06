@@ -1,12 +1,13 @@
 # Starshift
 
-One game that keeps changing shape. Start as a snake, grab the star, and the
-game morphs into a brick breaker, then falling blocks, then a mine sweeper, and
-round again, a little faster each loop. What you leave behind carries over:
-your snake becomes the bricks, unbroken bricks become junk rows, your stack
-becomes safe tiles, and flagged mines become bonus snacks.
+One game that keeps changing shape. Grab the star and the board morphs into a
+surprise next game: snake, brick breaker, falling blocks, mine sweeper or a
+shooter. What you leave behind flies across the board and becomes the new
+pieces. Play all five to finish a loop; each loop gets a little faster.
 
 **Type:** website, plain HTML/CSS/JS (no build step).
+
+**Play:** https://spreck79.github.io/starshift/
 
 ## Play locally
 
