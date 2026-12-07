@@ -3,7 +3,7 @@
   'use strict';
 
   var COLS = 10, ROWS = 16;
-  var MORPH_MS = 1300;
+  var MORPH_MS = 1100;
   var ORDER = ['snake', 'bricks', 'blocks', 'mines', 'shooter'];
   var NAMES = { snake: 'Snake', bricks: 'Brick breaker', blocks: 'Falling blocks', mines: 'Mine sweeper', shooter: 'Shooter' };
   var BEST_KEY = 'starshift-best', NAME_KEY = 'starshift-name', SOUND_KEY = 'starshift-sound';
@@ -539,6 +539,7 @@
   var FX = [];
   function burst(x, y, col, n) {
     if (reduced) return;
+    n = Math.round(n * (1 + 0.25 * (tier() - 1)));
     for (var i = 0; i < n && FX.length < 320; i++) {
       var a = Math.random() * 6.283, s = 2 + Math.random() * 4;
       FX.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.5, life: 1, sz: 0.1 + Math.random() * 0.12, col: col });
@@ -691,14 +692,14 @@
       m.food = Snake.freeCell(m);
       return m;
     },
-    need: function () { return 7 + Math.min(G.loop, 3); },
+    need: function () { return 5 + Math.min(G.loop, 3); },
     resetBody: function (m) {
       m.body = [{ c: 4, r: 10 }, { c: 4, r: 11 }, { c: 4, r: 12 }];
       m.dir = { c: 0, r: -1 }; m.queue = []; m.acc = -500; m.grow = 0;
     },
     occupied: function (m, c, r) {
       var p = { c: c, r: r };
-      return m.body.some(function (b) { return same(b, p); }) || same(m.food, p) || same(m.star, p) || same(m.gold, p) ||
+      return m.body.some(function (b) { return same(b, p); }) || same(m.food, p) || same(m.star, p) || same(m.gold, p) || same(m.oneup, p) ||
         m.bonus.some(function (b) { return same(b, p); });
     },
     freeCell: function (m) {
@@ -743,6 +744,7 @@
         m.gold = null; m.slowT = 5000; m.grow++; gain(40, cx, cy); sfx('star'); burst(cx, cy, 'secondary', 12);
         toast('Golden snack! Slow motion'); bigText('SLOW MOTION!', 'accent'); sfx('powerup'); ring(cx, cy, 'accent', 2.2);
       }
+      if (same(m.oneup, n)) collectOneUp(cx, cy);
       for (var b = 0; b < m.bonus.length; b++) {
         if (same(m.bonus[b], n)) { m.bonus.splice(b, 1); m.grow++; gain(25, cx, cy); sfx('eat'); burst(cx, cy, 'accent', 5); break; }
       }
@@ -807,6 +809,7 @@
         });
       }
       if (m.star) cellStar(m.star.c, m.star.r, t, C.secondary, C.ink);
+      if (m.oneup) drawOneUpAt(m.oneup.c + 0.5, m.oneup.r + 0.5, t);
     }
   };
 
@@ -1063,6 +1066,12 @@
         m.starPending = false; m.starGiven = true;
         startRush(30);
         toast('Star piece! Clear its row. Star rush!'); sfx('star');
+      } else if (m.oneupPending) {
+        var oc = [];
+        sh.forEach(function (row, i) { row.forEach(function (v, j) { if (v) oc.push([i, j]); }); });
+        var op = oc[rnd(oc.length)];
+        sh[op[0]][op[1]] = 4;
+        m.oneupPending = false; m.oneupLive = true;
       } else if (m.spawned >= 4 && Math.random() < 0.14) {
         /* power-up: a bomb cell that blasts a 3x3 area when the piece lands */
         var cs = [], low = -1;
@@ -1116,6 +1125,7 @@
           var y = p.r + i, x = p.c + j;
           if (y < 0) top = true; else m.grid[y][x] = { col: SHAPE_COL[p.t], star: v === 2 };
           if (v === 3 && y >= 0) bombs.push({ c: x, r: y });
+          if (v === 4 && y >= 0) m.grid[y][x].oneup = true;
         });
       });
       m.piece = null; m.softLock = true; m.acc = 0;
@@ -1134,6 +1144,7 @@
       var full = [];
       for (var r = 0; r < ROWS; r++) if (m.grid[r].every(function (x) { return x; })) full.push(r);
       var starHit = full.some(function (r2) { return m.grid[r2].some(function (x) { return x && x.star; }); });
+      full.forEach(function (r2) { m.grid[r2].forEach(function (x, c2) { if (x && x.oneup) { x.oneup = false; m.oneupLive = false; collectOneUp(c2 + 0.5, r2 + 0.5); } }); });
       if (full.length) {
         full.forEach(function (r2) {
           rowFlash(r2);
@@ -1235,6 +1246,7 @@
         var x = m.grid[r][c]; if (!x) continue;
         tile(c, r, x.col === 'junk' ? C['ink-muted'] : C[x.col], 1);
         if (x.star) cellStar(c, r, t, C.surface, null);
+        if (x.oneup) drawOneUpAt(c + 0.5, r + 0.5, t, 0.95);
       }
       var p = m.piece; if (!p) return;
       var gy = p.r; while (!Blocks.hits(m, p.sh, p.c, gy + 1)) gy++;
@@ -1252,6 +1264,7 @@
           if (!v || p.r + i < 0) return;
           tile(p.c + j, p.r + i, C[SHAPE_COL[p.t]], 1);
           if (v === 2) cellStar(p.c + j, p.r + i, t, C.surface, null);
+          if (v === 4) drawOneUpAt(p.c + j + 0.5, p.r + i + 0.5, t, 0.95);
           if (v === 3) {
             ctx.fillStyle = C.ink;
             ctx.beginPath(); ctx.arc((p.c + j + 0.5) * cell, (p.r + i + 0.55) * cell, cell * 0.24, 0, Math.PI * 2); ctx.fill();
@@ -1315,7 +1328,7 @@
           opens.forEach(function (o) { d = Math.min(d, Math.max(Math.abs(o.c - p.c), Math.abs(o.r - p.r))); });
           return d;
         };
-        var far = hid.filter(function (p) { var d = dist(p); return d >= 3 && d <= 6; });
+        var far = hid.filter(function (p) { var d = dist(p); return d >= 2 && d <= 5; });
         if (far.length) hid = far;
       } else {
         var mid = hid.filter(function (p) { return p.r >= 3 && p.r <= ROWS - 4 && p.c >= 2 && p.c <= COLS - 3; });
@@ -1351,6 +1364,7 @@
       var p = pool[rnd(Math.min(3, pool.length))];
       m.hints--; m.first = false;
       Mines.flood(m, p.c, p.r);
+      Mines.checkOneUp(m);
       Mines.checkRadar(m);
       burst(p.c + 0.5, p.r + 0.5, 'accent', 10); sfx('open');
       toast(m.hints ? 'Hint! ' + m.hints + ' left' : 'Hint! That was the last one');
@@ -1415,7 +1429,9 @@
         }
         x.open = true; x.boom = true; ring(c + 0.5, r + 0.5, 'primary', 2.2); sfx('boom'); loseLife('Boom!'); return;
       }
+      if (same(m.oneup, { c: c, r: r }) && !x.mine) { Mines.flood(m, c, r); Mines.checkOneUp(m); return; }
       var opened = Mines.flood(m, c, r);
+      Mines.checkOneUp(m);
       Mines.checkRadar(m);
       if (opened) {
         gain(opened, c + 0.5, r + 0.5);
@@ -1429,6 +1445,9 @@
     },
     update: function (m, dt) { if (m.ping) { m.ping.t -= dt; if (m.ping.t <= 0) m.ping = null; } },
     lifeLost: function () {},
+    checkOneUp: function (m) {
+      if (m.oneup && m.cells[m.oneup.r][m.oneup.c].open) collectOneUp(m.oneup.c + 0.5, m.oneup.r + 0.5);
+    },
     checkRadar: function (m) {
       if (!m.radar || !m.cells[m.radar.r][m.radar.c].open) return;
       var s = m.star;
@@ -1521,6 +1540,7 @@
           return;
         }
         tile(c, r, same(m.hover, { c: c, r: r }) ? C.line : C['surface-alt'], 1);
+        if (same(m.oneup, { c: c, r: r })) { drawOneUpAt(c + 0.5, r + 0.5, t, 0.8); return; }
         if (same(m.radar, { c: c, r: r })) {
           ctx.strokeStyle = C.accent; ctx.lineWidth = 2;
           [0.18, 0.32].forEach(function (k) { rr((c + k) * cell, (r + k) * cell, cell * (1 - 2 * k), cell * (1 - 2 * k), 2); ctx.stroke(); });
@@ -1760,6 +1780,8 @@
     G.pointerX = null;
     G.modeT = 0;
     G.rush = null;
+    G.oneUp = null;
+    G.visits[mode] = (G.visits[mode] || 0) + 1;
     G.m = MODES[mode].init(G.carry || []);
     G.carry = [];
     renderPad();
@@ -1768,7 +1790,7 @@
   function newGame(comfort) {
     G.comfort = !!comfort;
     G.score = 0; G.lives = 3; G.loop = 0; G.carry = []; G.lostThisLoop = false;
-    G.combo = 1; G.comboN = 0; G.comboT = 0; G.lastMsg = ''; G.twist = null; G.lastTwist = null; G.twistT = 0; G.mfx = null;
+    G.combo = 1; G.comboN = 0; G.comboT = 0; G.lastMsg = ''; G.twist = null; G.lastTwist = null; G.twistT = 0; G.mfx = null; G.visits = {};
     FX.length = 0;
     var first = ORDER[rnd(ORDER.length)];
     G.visited = [first];
@@ -1797,7 +1819,7 @@
       var clean = !G.lostThisLoop;
       if (!G.comfort) {
         if (clean) addScore(500 * G.loop);
-        if (G.lives < 5) { G.lives++; setTimeout(function () { toast(clean ? 'Clean loop! +1 life and bonus' : 'Loop done! +1 life'); sfx('life'); }, MORPH_MS + 900); }
+        if (G.lives < MAX_LIVES) { G.lives++; setTimeout(function () { toast(clean ? 'Clean loop! +1 life and bonus' : 'Loop done! +1 life'); sfx('life'); }, MORPH_MS + 900); }
       }
       G.lostThisLoop = false;
       pickTwist();
@@ -2163,7 +2185,8 @@
       if (G.comfort) { el.lives.innerHTML = '<span class="comfort">Comfort</span>'; el.lives.setAttribute('aria-label', 'Comfort mode, no lives lost'); }
       else {
         var pips = '';
-        for (var i = 0; i < Math.max(3, G.lives); i++) pips += '<i class="pip' + (i < G.lives ? '' : ' off') + '"></i>';
+        for (var i = 0; i < Math.max(3, G.lives); i++) pips += '<i class="pip' + (i < G.lives ? '' : ' off') + (G.livePulse && i === G.lives - 1 ? ' new' : '') + '"></i>';
+        G.livePulse = 0;
         el.lives.innerHTML = pips;
         el.lives.setAttribute('aria-label', G.lives + (G.lives === 1 ? ' life' : ' lives'));
       }
@@ -2234,7 +2257,7 @@
     /* small label: which game is next (and the loop twist, if a new loop starts) */
     if (p > 0.2 && p < 0.95) {
       var la = Math.min(1, (p - 0.2) / 0.1, (0.95 - p) / 0.1);
-      var label = NAMES[G.mode] + (G.newLoop && G.twist ? ' · ' + TWISTS[G.twist].name + ' twist' : '');
+      var label = levelName(G.mode) + (G.newLoop && G.twist ? ' · ' + TWISTS[G.twist].name + ' twist' : '');
       var fs = Math.round(cell * (label.length > 22 ? 0.42 : 0.52));
       ctx.font = font(fs, 700, true);
       var tw = ctx.measureText(label).width, pw = Math.min(W - 12, tw + cell * 1.2), ph = cell * 1.3, px = (W - pw) / 2, py = cell * 0.5;
@@ -2247,6 +2270,96 @@
     }
   }
 
+  /* ---------- 1UPs: an extra life now and then, more often when you are low ----------
+     Never above 4 lives, never in comfort mode, at least 45 s apart, and it gets away if you are slow. */
+  var MAX_LIVES = 4, ONEUP_GAP = 35000;
+  var ONEUP_CHANCE = { 1: 0.036, 2: 0.016, 3: 0.007 };   /* chance per second of play */
+  var oneUpRoll = 0;
+  function tickOneUp(dt) {
+    var o = G.oneUp;
+    if (o) {
+      if (o.cap) {   /* falling 1UP in Brick breaker and Shooter */
+        o.cap.y += 3 * dt / 1000;
+        var m = G.m, px = G.mode === 'bricks' ? m.paddle.x : m.ship.x, pw = G.mode === 'bricks' ? m.paddle.w : SHIP_W;
+        var py = G.mode === 'bricks' ? PY : SY - 0.2;
+        if (o.cap.y + 0.4 >= py && o.cap.y - 0.4 <= py + 0.6 && Math.abs(o.cap.x - px) <= pw / 2 + 0.4) { collectOneUp(o.cap.x, o.cap.y); return; }
+        if (o.cap.y > ROWS + 0.5) { missOneUp(); return; }
+      }
+      if (o.ttl !== undefined) {
+        o.ttl -= dt;
+        if (o.ttl <= 0) { missOneUp(); return; }
+        if (Math.floor((o.ttl + dt) / 1200) !== Math.floor(o.ttl / 1200)) { var p = oneUpPos(); if (p) ring(p.x, p.y, 'primary', 1.2); }
+      }
+      return;
+    }
+    if (G.comfort || G.lives >= MAX_LIVES || G.modeT < 8000) return;
+    G.oneUpCD = (G.oneUpCD || 0) - dt;
+    if (G.oneUpCD > 0) return;
+    oneUpRoll += dt;
+    if (oneUpRoll < 1000) return;
+    oneUpRoll = 0;
+    if (Math.random() < (ONEUP_CHANCE[G.lives] || 0)) spawnOneUp();
+  }
+  function spawnOneUp() {
+    var m = G.m, o = { mode: G.mode };
+    if (G.mode === 'snake') {
+      var cellP = Snake.freeCell(m); if (!cellP) return;
+      m.oneup = cellP; o.ttl = 9000;
+    } else if (G.mode === 'bricks' || G.mode === 'shooter') {
+      o.cap = { x: 1 + Math.random() * (COLS - 2), y: 0.5 };
+    } else if (G.mode === 'blocks') {
+      m.oneupPending = true;
+    } else if (G.mode === 'mines') {
+      var hid = [];
+      Mines.each(m, function (x, c, r) { if (!x.open && !x.mine && !x.flag && !same(m.star, { c: c, r: r })) hid.push({ c: c, r: r }); });
+      if (!hid.length) return;
+      m.oneup = hid[rnd(hid.length)]; o.ttl = 14000;
+    } else return;
+    G.oneUp = o;
+    var p = oneUpPos();
+    if (p) { ring(p.x, p.y, 'primary', 2); burst(p.x, p.y, 'primary', 8); }
+    toast(G.mode === 'blocks' ? '1UP piece coming! Clear its row.' : '1UP! Grab it before it gets away!');
+    sfx('oneupspawn');
+  }
+  /* where the 1UP is right now, for rings and sparkles */
+  function oneUpPos() {
+    var o = G.oneUp, m = G.m; if (!o || !m) return null;
+    if (o.cap) return { x: o.cap.x, y: o.cap.y };
+    if (m.oneup) return { x: m.oneup.c + 0.5, y: m.oneup.r + 0.5 };
+    return null;
+  }
+  function collectOneUp(x, y) {
+    var m = G.m;
+    if (m) { m.oneup = null; m.oneupPending = false; }
+    G.oneUp = null; G.oneUpCD = ONEUP_GAP;
+    if (G.lives < MAX_LIVES) { G.lives++; G.livePulse = 1; bigText('1UP!', 'primary'); }
+    else { addScore(1000, x, y); bigText('+1000!', 'primary'); }
+    starBurst(x, y); ring(x, y, 'primary', 3); burst(x, y, 'primary', 16);
+    G.flash = 0.6; G.flashCol = 'accent'; shakeBig(5);
+    sfx('oneup');
+  }
+  function missOneUp() {
+    var m = G.m;
+    if (m) { m.oneup = null; m.oneupPending = false; }
+    G.oneUp = null; G.oneUpCD = ONEUP_GAP;
+    toast('The 1UP got away');
+  }
+  /* the 1UP itself: a brick-red block with "1UP" on it, pulsing, with sparkles going round */
+  function drawOneUpAt(x, y, t, scale) {
+    var sz = cell * 0.92 * (scale || 1) * (1 + Math.sin(t / 120) * 0.07);
+    ctx.fillStyle = C.primary; rr(x * cell - sz / 2, y * cell - sz / 2, sz, sz, 2); ctx.fill();
+    ctx.strokeStyle = C.secondary; ctx.lineWidth = 2; rr(x * cell - sz / 2 + 2, y * cell - sz / 2 + 2, sz - 4, sz - 4, 2); ctx.stroke();
+    text('1UP', x * cell, y * cell + 1, Math.round(sz * 0.36), C['on-primary']);
+    if (!reduced) {
+      ctx.fillStyle = C.secondary;
+      for (var k = 0; k < 4; k++) {
+        var a = t / 300 + k * Math.PI / 2, rad = sz * 0.75;
+        ctx.fillRect(x * cell + Math.cos(a) * rad - 2, y * cell + Math.sin(a) * rad - 2, 4, 4);
+      }
+    }
+  }
+  function drawFallingOneUp(t) { var o = G.oneUp; if (o && o.cap && G.state === 'play') drawOneUpAt(o.cap.x, o.cap.y, t, 0.9); }
+
   /* ---------- perks: power-ups and twists you can see and feel ---------- */
   var TWIST_TAGS = { mirror: '⇄ MIRROR', turbo: 'TURBO', golden: '×2 GOLDEN' };
   /* everything active right now, each with a timer (left/total) for its bar */
@@ -2258,6 +2371,7 @@
     if (G.mode === 'shooter' && m.spreadT > 0) list.push({ key: 'spread', label: 'SPREAD SHOT', left: m.spreadT, total: 7000 });
     if (G.mode === 'bricks' && m.balls && m.balls.length > 1) list.push({ key: 'multi', label: 'MULTIBALL ×' + m.balls.length, left: 1, total: 1 });
     if (G.mode === 'mines' && m.ping) list.push({ key: 'radar', label: 'RADAR', left: m.ping.t, total: 4500 });
+    if (G.oneUp && G.oneUp.ttl !== undefined) list.push({ key: 'oneup', label: '1UP!', left: G.oneUp.ttl, total: G.mode === 'mines' ? 14000 : 9000 });
     return list;
   }
   /* badges in the top-left corner, each with a shrinking timer bar */
@@ -2331,12 +2445,31 @@
 
   var STARS = [];
   for (var si = 0; si < 45; si++) STARS.push({ x: Math.random() * COLS, y: Math.random() * ROWS, v: 0.6 + Math.random() * 2.2, s: Math.random() < 0.2 ? 0.09 : 0.05 });
+  /* ---------- level-ups inside a run: each game gets more exciting every time it comes back ----------
+     Tier 1 normal, 2 new colour mix and a busier background, 3 grid pulses to the beat, 4 everything at full.
+     Nothing is saved, so nothing can be lost. */
+  var ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
+  function visitCount() { return (G.visits && G.visits[G.mode]) || 1; }
+  function tier() { return Math.min(4, visitCount()); }
+  function levelName(mode) { var v = (G.visits && G.visits[mode]) || 1; return NAMES[mode] + (ROMAN[Math.min(v, 10)] || ''); }
+  /* shift the brand colours round for higher tiers; ochre stays put so the star is always easy to spot */
+  var SHIFT_KEYS = ['primary', 'pop', 'accent'], savedCols = null;
+  function shiftColours() {
+    var tr = tier(), k = tr >= 2 ? ((tr - 2) % 2) + 1 : 0;   /* tier 2 and 4 one shift, tier 3 the other */
+    if (!k || G.state === 'title') return;
+    savedCols = {};
+    SHIFT_KEYS.forEach(function (key) { savedCols[key] = C[key]; });
+    SHIFT_KEYS.forEach(function (key, i) { C[key] = savedCols[SHIFT_KEYS[(i + k) % 3]]; });
+  }
+  function restoreColours() { if (savedCols) { for (var key in savedCols) C[key] = savedCols[key]; savedCols = null; } }
+  function beat() { return Math.max(0, 1 - (G.clock % 500) / 250); }   /* a pulse twice a second, near the music's 120 bpm */
+
   var DRIFT = [[1.5, 2.5, 4, 'pop'], [6, 8.5, 5, 'accent'], [0.5, 11.5, 3, 'secondary'], [6.5, 1, 2.5, 'primary']];
   function drawBackdrop(t) {
     if (G.mode === 'shooter') {
       ctx.fillStyle = C['ink-muted'];
       STARS.forEach(function (st) {
-        var y = reduced ? st.y : (st.y + t / 1000 * st.v) % ROWS;
+        var y = reduced ? st.y : (st.y + t / 1000 * st.v * (1 + 0.35 * (tier() - 1))) % ROWS;
         ctx.globalAlpha = 0.3 + st.s * 4;
         ctx.fillRect(st.x * cell, y * cell, st.s * cell, st.s * cell * 2.2);
       });
@@ -2344,11 +2477,13 @@
       return;
     }
     if (G.mode === 'mines') return;   /* keep the thinking game calm */
-    DRIFT.forEach(function (q, i) {
-      var x = (q[0] + (reduced ? 0 : Math.sin(t / 4200 + i) * 0.9)) * cell;
-      var y = (q[1] + (reduced ? 0 : Math.cos(t / 5300 + i * 2) * 0.9)) * cell, sz = q[2] * cell;
-      ctx.globalAlpha = 0.045; ctx.fillStyle = C[q[3]]; ctx.fillRect(x, y, sz, sz);
-      ctx.globalAlpha = 0.09; ctx.strokeStyle = C[q[3]]; ctx.lineWidth = 2; ctx.strokeRect(x, y, sz, sz);
+    var tr = tier(), sp = 1 + 0.6 * (tr - 1), boost = 1 + 0.45 * (tr - 1);
+    var list = tr >= 2 ? DRIFT.concat(DRIFT.map(function (q) { return [COLS - q[0] - q[2], ROWS - q[1] - q[2], q[2] * 0.7, q[3]]; })) : DRIFT;
+    list.forEach(function (q, i) {
+      var x = (q[0] + (reduced ? 0 : Math.sin(t / (4200 / sp) + i) * 0.9 * boost)) * cell;
+      var y = (q[1] + (reduced ? 0 : Math.cos(t / (5300 / sp) + i * 2) * 0.9 * boost)) * cell, sz = q[2] * cell;
+      ctx.globalAlpha = 0.045 * boost; ctx.fillStyle = C[q[3]]; ctx.fillRect(x, y, sz, sz);
+      ctx.globalAlpha = 0.09 * boost; ctx.strokeStyle = C[q[3]]; ctx.lineWidth = 2; ctx.strokeRect(x, y, sz, sz);
     });
     ctx.globalAlpha = 1;
   }
@@ -2359,10 +2494,13 @@
     ctx.fillRect(0, 0, W, H);
     ctx.save();
     if (G.shake > 0) ctx.translate((Math.random() - 0.5) * G.shake, (Math.random() - 0.5) * G.shake);
+    shiftColours();
     drawBackdrop(t);
     /* Prairie grid: horizontal lines lead, verticals stay faint */
     ctx.strokeStyle = C.line; ctx.lineWidth = 1;
-    ctx.globalAlpha = 0.5; ctx.beginPath();
+    var pulse = tier() >= 3 && G.state === 'play' && !reduced ? beat() : 0;
+    if (pulse) ctx.strokeStyle = C[tier() >= 4 ? 'secondary' : 'line'];
+    ctx.globalAlpha = 0.5 + pulse * 0.35; ctx.beginPath();
     for (var r = 1; r < ROWS; r++) { ctx.moveTo(0, r * cell + 0.5); ctx.lineTo(W, r * cell + 0.5); }
     ctx.stroke();
     ctx.globalAlpha = 0.2; ctx.beginPath();
@@ -2371,7 +2509,9 @@
     ctx.globalAlpha = 1;
     if (G.state === 'play') drawPerkAmbient(t);
     if (G.m) MODES[G.mode].draw(G.m, t);
+    drawFallingOneUp(t);
     drawFX();
+    restoreColours();
     ctx.restore();
     drawPerks(t);
     if (G.flash > 0) {
@@ -2402,19 +2542,22 @@
       if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) { G.combo = 1; G.comboN = 0; } }
       tickRush(dt);
       tickTwist(dt);
+      tickOneUp(dt);
+      if (G.state !== 'play') return;
       if (G.state !== 'play') return;
       MODES[G.mode].update(G.m, dt);
     } else if (G.state === 'morph') {
       G.morphT += dt;
       if (G.morphT >= MORPH_MS) {
         G.state = 'play'; G.mfx = null;
-        toast(G.newLoop && G.twist ? TWISTS[G.twist].name + ' twist for 15 seconds! ' + TWISTS[G.twist].help : NAMES[G.mode] + '!');
+        toast(G.newLoop && G.twist ? TWISTS[G.twist].name + ' twist for 15 seconds! ' + TWISTS[G.twist].help : levelName(G.mode) + '!');
+        if (visitCount() >= 2) { bigText(levelName(G.mode).toUpperCase() + '!', 'primary'); sfx('levelup'); }
       }
     }
   }
 
   /* test hook, only with ?debug in the address */
-  if (DEBUG) window.morphDebug = { G: G, morph: morph, newGame: newGame, MODES: MODES, press: press,
+  if (DEBUG) window.morphDebug = { G: G, morph: morph, newGame: newGame, MODES: MODES, press: press, spawnOneUp: spawnOneUp,
     showOverlay: showOverlay,
     step: function (ms) { for (var i = 0; i < ms / 16; i++) tick(16); draw(performance.now()); updateHud(); } };
 

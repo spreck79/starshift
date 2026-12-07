@@ -195,3 +195,8 @@ footer { align-items: center; gap: 16px; }
 .doc ul { padding-left: 22px; margin: 0 0 8px; }
 .doc .note { color: var(--ink-muted); font: var(--text-small); margin-top: 24px; }
 .page .bar a.tool-btn { text-decoration: none; }
+
+/* a life you just won pulses */
+.pip.new { animation: pipnew .5s ease-out 3; }
+@keyframes pipnew { 50% { transform: scale(1.6); background: var(--secondary); } }
+@media (prefers-reduced-motion: reduce) { .pip.new { animation: none; } }
