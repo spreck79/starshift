@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Starshift">
 <title>Starshift</title>
 <meta name="description" content="One game that keeps changing shape: snake, brick breaker, falling blocks, mine sweeper and a shooter. A spreck79 side quest.">
 <link rel="icon" href="favicon.png" type="image/png" sizes="32x32">
@@ -38,6 +43,7 @@
   <div class="bar">
     <h1 class="logo"><svg class="icon s79-light" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L61.6 36.5 L93.8 37.6 L68.7 57.8 L77.2 89.4 L50 71 L22.8 89.4 L31.3 57.8 L6.2 37.6 L38.4 36.5 Z" fill="#C08A2E" stroke="#3E5C6B" stroke-width="7" stroke-linejoin="round"/></svg><svg class="icon s79-dark" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L61.6 36.5 L93.8 37.6 L68.7 57.8 L77.2 89.4 L50 71 L22.8 89.4 L31.3 57.8 L6.2 37.6 L38.4 36.5 Z" fill="#D9A441" stroke="#F2EBDD" stroke-width="7" stroke-linejoin="round"/></svg><img class="s79-light" src="images/starshift-logo.svg" alt="Starshift"><img class="s79-dark" src="images/starshift-logo-dark.svg" alt="Starshift"></h1>
     <div class="tools">
+      <button class="tool-btn" id="fullscreen" type="button" aria-label="Full screen" title="Full screen" hidden>⤢</button>
       <button class="tool-btn" id="sound" type="button" aria-label="Sound on or off">Sound on</button>
       <button class="s79-theme-toggle" type="button" aria-label="Switch between light and dark">Dark</button>
     </div>
@@ -60,7 +66,10 @@
       <li data-mode="shooter">Shooter</li>
     </ol>
     <div class="progress" aria-hidden="true"><span id="prog"></span></div>
-    <p class="goal" id="goal" aria-live="polite"></p>
+    <div class="goalrow">
+      <p class="goal" id="goal" aria-live="polite"></p>
+      <div class="pad" id="pad"></div>
+    </div>
   </section>
 
   <div class="stage" id="stage">
@@ -69,7 +78,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <div class="pad" id="pad"></div>
   <p class="keys">Arrows or WASD to move &middot; Space to launch, drop or open &middot; F to flag &middot; H for a hint &middot; P to pause</p>
 </main>
 

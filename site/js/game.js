@@ -1905,6 +1905,7 @@
         '<div class="btns"><button class="btn" type="button" data-act="play">Play</button>' +
         '<button class="btn ghost" type="button" data-act="comfort">Comfort mode</button></div>' +
         '<p class="note">Comfort mode: you can’t lose, but scores don’t count.</p>' +
+        (isIOS && !installed ? '<p class="note">On iPhone: tap Share, then Add to Home Screen, to play full screen.</p>' : '') +
         (LB_URL ? '<button class="btn ghost" type="button" data-act="scores">High scores</button>' : '');
     } else if (kind === 'pause') {
       h = '<h2>Paused</h2><div class="btns">' +
@@ -1974,6 +1975,7 @@
   overlay.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || !b.getAttribute('data-act')) return;
     var act = b.getAttribute('data-act');
+    if (act === 'play' || act === 'comfort' || act === 'again') phoneFullscreen();
     if (act === 'play') newGame(false);
     else if (act === 'comfort') newGame(true);
     else if (act === 'again') newGame(G.comfort);
@@ -1985,11 +1987,8 @@
 
   /* ---------- touch buttons ---------- */
   var PADS = {
-    snake: [['left', '←', 'Left'], ['up', '↑', 'Up'], ['down', '↓', 'Down'], ['right', '→', 'Right']],
-    bricks: [['left', '◀', 'Move left'], ['action', 'Launch', 'Launch ball', 'wide'], ['right', '▶', 'Move right']],
-    blocks: [['left', '←', 'Left'], ['up', '↻', 'Rotate'], ['down', '↓', 'Down'], ['right', '→', 'Right'], ['action', '⤓', 'Drop']],
-    shooter: [['left', '◀', 'Move left', 'wide'], ['right', '▶', 'Move right', 'wide']],
-    mines: [['flagmode', 'Flag mode', 'Flag mode', 'wide'], ['hint', 'Hint', 'Hint: safely open a tile', 'wide']]
+    /* touch players swipe, drag and tap, so only Mine sweeper needs buttons (shown beside the goal line) */
+    mines: [['flagmode', 'Flag', 'Flag mode', 'wide'], ['hint', 'Hint', 'Hint: safely open a tile', 'wide']]
   };
   function renderPad() {
     var list = PADS[G.mode] || [];
@@ -2017,6 +2016,43 @@
 
   function press(k) { var md = MODES[G.mode]; if (md.key) md.key(G.m, mirrorKey(k)); }
   function release(k) { var md = MODES[G.mode]; if (md.release && G.m) md.release(G.m, k); }
+
+  /* ---------- no zooming while playing ----------
+     Pinch zoom (Safari ignores the page setting, so block the gesture too) and Ctrl + plus/minus/wheel. */
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0', '_'].indexOf(e.key) >= 0) e.preventDefault();
+  });
+
+  /* ---------- full screen ----------
+     Android and computers: the button, and phones go full screen when you press Play.
+     iPhone: websites can't go full screen, but Add to Home Screen opens it full screen. */
+  var fsBtn = document.getElementById('fullscreen'), docEl = document.documentElement;
+  var canFS = !!((docEl.requestFullscreen || docEl.webkitRequestFullscreen) && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var installed = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches));
+  function isFS() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function enterFS() {
+    try {
+      var req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      var pr = req.call(docEl, { navigationUI: 'hide' });
+      if (pr && pr.catch) pr.catch(function () {});
+    } catch (e) {}
+  }
+  function exitFS() { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+  if (canFS && fsBtn) {
+    fsBtn.hidden = false;
+    fsBtn.addEventListener('click', function () { if (isFS()) exitFS(); else enterFS(); });
+  }
+  function fsChanged() {
+    if (fsBtn) { fsBtn.textContent = isFS() ? '⤣' : '⤢'; fsBtn.title = isFS() ? 'Leave full screen' : 'Full screen'; }
+    setTimeout(resize, 120);
+  }
+  document.addEventListener('fullscreenchange', fsChanged);
+  document.addEventListener('webkitfullscreenchange', fsChanged);
+  function phoneFullscreen() { if (coarse && canFS && !isFS() && !installed) enterFS(); }
 
   /* ---------- keyboard ---------- */
   var KEYMAP = {
@@ -2087,7 +2123,7 @@
     var parent = stage.parentElement, ps = getComputedStyle(parent);
     var wrapW = parent.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight) - 4;
     var top = stage.getBoundingClientRect().top + window.scrollY;
-    var padH = padEl.offsetHeight ? padEl.offsetHeight + 10 : 0;
+    var padH = 0;   /* the only buttons now sit in the goal line above the board */
     var vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     var availH = vh - Math.min(top, 240) - padH - 16;
     cell = Math.floor(Math.min(wrapW / COLS, availH / ROWS));

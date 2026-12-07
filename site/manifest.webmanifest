@@ -1,0 +1,16 @@
+{
+  "name": "Starshift",
+  "short_name": "Starshift",
+  "description": "One game, five shapes. Grab the star and the board morphs. A spreck79 side quest.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#171310",
+  "theme_color": "#3e5c6b",
+  "icons": [
+    { "src": "images/starshift-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "images/starshift-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
