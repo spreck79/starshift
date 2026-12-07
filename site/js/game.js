@@ -55,7 +55,7 @@
     carry: [], m: null, morphT: 0, nextMode: null, swapped: false, modeT: 0,
     combo: 1, comboN: 0, comboT: 0, freeze: 0, flash: 0, flashCol: 'primary', shake: 0,
     held: {}, pointerX: null, lastMsg: '', overAt: 0, lostThisLoop: false,
-    twist: null, rush: null, visited: [], newLoop: false, mfx: null
+    twist: null, rush: null, visited: [], newLoop: false, mfx: null, clock: 0
   };
   G.best = parseInt(load(BEST_KEY), 10) || 0;
 
@@ -96,7 +96,10 @@
   function tickRush(dt) {
     var r = G.rush;
     if (!r || r.over) return;
+    var before = Math.ceil(r.left / 1000);
     r.left -= dt;
+    var after = Math.ceil(r.left / 1000);
+    if (after < before && after > 0 && after <= (r.fuse ? 8 : 5)) sfx(r.fuse ? 'warn' : 'tick');   /* tick down the last seconds */
     if (r.left > 0) return;
     r.left = 0; r.over = true;
     if (r.fuse && G.mode === 'mines') Mines.fuseOut(G.m);
@@ -114,7 +117,9 @@
   /* points from playing: builds the combo (x1 to x4), which fades after 2.5 seconds */
   function gain(base, x, y) {
     G.comboN++;
+    var was = G.combo;
     G.combo = Math.min(4, 1 + Math.floor(G.comboN / 3));
+    if (G.combo > was) { bigText('COMBO \u00d7' + G.combo, G.combo >= 4 ? 'primary' : 'pop'); sfx('combo' + G.combo); }
     G.comboT = 2500;
     addScore(base * G.combo, x, y);
   }
@@ -540,6 +545,22 @@
     }
   }
   function popText(txt, x, y, col) { FX.push({ txt: txt, x: x, y: y, vx: 0, vy: -1.6, life: 1, col: col || 'ink' }); }
+  /* an expanding square ring, e.g. when a brick breaks or a drone explodes */
+  function ring(x, y, col, size) { if (!reduced) FX.push({ kind: 'ring', x: x, y: y, r: 0.2, max: size || 1.4, life: 1, col: col || 'secondary' }); }
+  /* big text that pops in at the centre of the board */
+  function bigText(txt, col) {
+    for (var i = FX.length - 1; i >= 0; i--) if (FX[i].kind === 'big') FX.splice(i, 1);
+    FX.push({ kind: 'big', txt: txt, life: 1, col: col || 'primary', age: 0 });
+  }
+  /* a burst of flat rays, for the star */
+  function starBurst(x, y) {
+    if (reduced) return;
+    FX.push({ kind: 'rays', x: x, y: y, life: 1, rot: Math.random() });
+    ring(x, y, 'secondary', 3);
+  }
+  /* a full-width flash across a cleared row */
+  function rowFlash(r) { FX.push({ kind: 'row', r: r, life: 1 }); }
+  function shakeBig(n) { if (!reduced) G.shake = Math.max(G.shake, n || 9); }
   function hurt() {
     G.flash = 1; G.flashCol = 'primary';
     if (!reduced) G.shake = 7;
@@ -551,7 +572,12 @@
     var s = dt / 1000;
     for (var i = FX.length - 1; i >= 0; i--) {
       var p = FX[i];
-      if (p.txt) { p.y += p.vy * s; p.life -= s / 0.9; }
+      if (p.kind === 'ring') { p.r += (p.max - p.r) * Math.min(1, s * 9); p.life -= s / 0.45; }
+      else if (p.kind === 'big') { p.age += s; p.life -= s / 1.1; }
+      else if (p.kind === 'rays') { p.rot += s * 1.5; p.life -= s / 0.7; }
+      else if (p.kind === 'row') { p.life -= s / 0.3; }
+      else if (p.txt) { p.y += p.vy * s; p.life -= s / 0.9; }
+      else if (p.rise) { p.y += p.vy * s; p.life -= s / 2.2; }
       else { p.vy += 14 * s; p.x += p.vx * s; p.y += p.vy * s; p.life -= s / 0.55; }
       if (p.life <= 0) FX.splice(i, 1);
     }
@@ -561,7 +587,28 @@
   function drawFX() {
     FX.forEach(function (p) {
       ctx.globalAlpha = clamp(p.life, 0, 1);
-      if (p.txt) {
+      if (p.kind === 'ring') {
+        var rs = p.r * cell;
+        ctx.strokeStyle = C[p.col]; ctx.lineWidth = Math.max(2, cell * 0.12 * p.life);
+        ctx.strokeRect(p.x * cell - rs, p.y * cell - rs, rs * 2, rs * 2);
+      } else if (p.kind === 'big') {
+        var sc = p.age < 0.15 ? 0.6 + p.age / 0.15 * 0.55 : 1.15 - Math.min(0.15, (p.age - 0.15) * 0.6);
+        ctx.globalAlpha = clamp(p.life * 1.6, 0, 1);
+        outlined(p.txt, COLS * cell / 2, ROWS * cell * 0.42, Math.round(cell * 0.95 * sc), C[p.col]);
+      } else if (p.kind === 'rays') {
+        ctx.fillStyle = C.secondary; ctx.globalAlpha = clamp(p.life, 0, 1) * 0.55;
+        var cx = p.x * cell, cy = p.y * cell, L = cell * (2 + (1 - p.life) * 4);
+        for (var k = 0; k < 12; k++) {
+          var a = p.rot + k * Math.PI / 6;
+          ctx.beginPath(); ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(a - 0.09) * L, cy + Math.sin(a - 0.09) * L);
+          ctx.lineTo(cx + Math.cos(a + 0.09) * L, cy + Math.sin(a + 0.09) * L);
+          ctx.closePath(); ctx.fill();
+        }
+      } else if (p.kind === 'row') {
+        ctx.fillStyle = C.surface; ctx.fillRect(0, p.r * cell, COLS * cell, cell);
+        ctx.fillStyle = C.secondary; ctx.globalAlpha *= 0.6; ctx.fillRect(0, p.r * cell + cell * 0.4, COLS * cell, cell * 0.2);
+      } else if (p.txt) {
         outlined(p.txt, p.x * cell, p.y * cell, Math.round(cell * 0.55), C[p.col]);
       } else {
         var sz = p.sz * cell;
@@ -686,7 +733,7 @@
       var cx = n.c + 0.5, cy = n.r + 0.5;
 
       if (same(m.food, n)) {
-        m.eaten++; m.grow++; gain(10, cx, cy); sfx('eat'); burst(cx, cy, 'secondary', 5);
+        m.eaten++; m.grow++; gain(10, cx, cy); sfx('eat'); burst(cx, cy, 'secondary', 5); ring(cx, cy, 'secondary', 0.8);
         m.food = null; m.food = Snake.freeCell(m);
         if (m.eaten >= Snake.need() && !m.star) { m.star = Snake.freeCell(m); m.starT = 0; startRush(15); toast('A star appeared! Star rush!'); }
         else if (!m.gold && m.eaten >= 2 && Math.random() < 0.3) { m.gold = Snake.freeCell(m); m.goldT = 7000; }
@@ -694,7 +741,7 @@
       /* power-up: the golden snack gives a few seconds of slow motion */
       if (same(m.gold, n)) {
         m.gold = null; m.slowT = 5000; m.grow++; gain(40, cx, cy); sfx('star'); burst(cx, cy, 'secondary', 12);
-        toast('Golden snack! Slow motion');
+        toast('Golden snack! Slow motion'); bigText('SLOW MOTION!', 'accent'); sfx('powerup'); ring(cx, cy, 'accent', 2.2);
       }
       for (var b = 0; b < m.bonus.length; b++) {
         if (same(m.bonus[b], n)) { m.bonus.splice(b, 1); m.grow++; gain(25, cx, cy); sfx('eat'); burst(cx, cy, 'accent', 5); break; }
@@ -808,7 +855,7 @@
     isBrick: function (m, c, r) { return inside(c, r) && m.grid[r][c]; },
     hit: function (m, c, r) {
       var col = BRICK_COLS[r % 4];
-      m.grid[r][c] = 0; m.left--; gain(10, c + 0.5, r + 0.5); sfx('hit');
+      m.grid[r][c] = 0; m.left--; gain(10, c + 0.5, r + 0.5); sfx('hit'); ring(c + 0.5, r + 0.5, col, 0.9);
       burst(c + 0.5, r + 0.5, col, 6);
       m.ghosts.push({ c: c, r: r, life: 1 });
       if (same(m.star, { c: c, r: r })) { m.capsule = { x: c + 0.5, y: r + 0.5 }; m.star = null; toast('Catch the star!'); sfx('star'); }
@@ -913,7 +960,7 @@
       [-0.6, 0.6].forEach(function (a) {
         m.balls.push({ x: p.x, y: PY - BR - 0.05, vx: S * Math.sin(a), vy: -S * Math.cos(a), stuck: false, trail: [] });
       });
-      toast('Multiball!'); sfx('life'); burst(p.x, PY, 'accent', 12);
+      toast('Multiball!'); bigText('MULTIBALL!', 'accent'); sfx('powerup'); burst(p.x, PY, 'accent', 12); ring(p.x, PY, 'accent', 2);
     },
     lifeLost: function (m) {
       var b = { x: 0, y: 0, vx: 0, vy: 0, stuck: true, trail: [] };
@@ -1082,19 +1129,21 @@
           var x = m.grid[rr2][cc];
           if (x && !x.star) { m.grid[rr2][cc] = null; n++; burst(cc + 0.5, rr2 + 0.5, x.col === 'junk' ? 'ink-muted' : x.col, 3); }
         }
-        if (n) { gain(5 * n, bm.c + 0.5, bm.r + 0.5); hurt(); G.freeze = 0; sfx('line'); }
+        if (n) { gain(5 * n, bm.c + 0.5, bm.r + 0.5); G.flash = 0.8; G.flashCol = 'primary'; shakeBig(12); sfx('boom'); ring(bm.c + 0.5, bm.r + 1.5, 'primary', 2.5); bigText('BOOM!', 'primary'); }
       });
       var full = [];
       for (var r = 0; r < ROWS; r++) if (m.grid[r].every(function (x) { return x; })) full.push(r);
       var starHit = full.some(function (r2) { return m.grid[r2].some(function (x) { return x && x.star; }); });
       if (full.length) {
         full.forEach(function (r2) {
+          rowFlash(r2);
           m.grid[r2].forEach(function (x, c2) { burst(c2 + 0.5, r2 + 0.5, x.col === 'junk' ? 'ink-muted' : x.col, 2); });
         });
         m.grid = m.grid.filter(function (row, i) { return full.indexOf(i) < 0; });
         while (m.grid.length < ROWS) m.grid.unshift(Blocks.emptyRow());
         gain(LINE_PTS[Math.min(full.length, 4)] * (G.loop + 1), COLS / 2, full[0] + 0.5);
-        if (full.length >= 4) toast('Four lines!');
+        if (full.length >= 4) { toast('Four lines!'); bigText('FOUR LINES!', 'primary'); shakeBig(10); }
+        else if (full.length >= 2) bigText(full.length === 3 ? 'TRIPLE!' : 'DOUBLE!', 'pop');
         sfx('line');
         m.lines += full.length;
         if (starHit) { morph(); return; }
@@ -1120,6 +1169,11 @@
       var n = 0;
       while (Blocks.tryMove(m, 0, 1)) n++;
       addScore(n);
+      if (n > 2) {
+        shakeBig(4); sfx('slam');
+        var pp = m.piece;
+        pp.sh.forEach(function (row, i) { row.forEach(function (v, j) { if (v && (i === pp.sh.length - 1 || !pp.sh[i + 1][j])) burst(pp.c + j + 0.5, pp.r + i + 1, 'ink-muted', 2); }); });
+      }
       Blocks.lock(m);
     },
     /* losing a life clears only the top of the stack; the rest stays to carry on */
@@ -1317,7 +1371,7 @@
       while (stack.length) {
         var p = stack.pop(), x = m.cells[p.r][p.c];
         if (x.open || x.flag || x.mine || same(m.star, p)) continue;
-        x.open = true; opened++;
+        x.open = true; opened++; x.openAt = G.clock + opened * 14;
         if (opened <= 24) burst(p.c + 0.5, p.r + 0.5, 'line', 2);
         if (x.n === 0) Mines.around(p.c, p.r, function (a, b) { stack.push({ c: a, r: b }); });
       }
@@ -1359,7 +1413,7 @@
           toast(m.mercy ? 'Lucky! That mine was free. One more free one.' : 'Lucky! That was your last free mine.');
           return;
         }
-        x.open = true; x.boom = true; loseLife('Boom!'); return;
+        x.open = true; x.boom = true; ring(c + 0.5, r + 0.5, 'primary', 2.2); sfx('boom'); loseLife('Boom!'); return;
       }
       var opened = Mines.flood(m, c, r);
       Mines.checkRadar(m);
@@ -1380,7 +1434,7 @@
       var s = m.star;
       m.ping = { c: clamp(s.c - rnd(3), 0, COLS - 3), r: clamp(s.r - rnd(3), 0, ROWS - 3), t: 4500 };
       burst(m.radar.c + 0.5, m.radar.r + 0.5, "accent", 12);
-      m.radar = null; sfx("star"); toast("Radar ping! The star is in the box");
+      m.radar = null; sfx("powerup"); toast("Radar ping! The star is in the box"); bigText("RADAR!", "accent");
     },
     /* star rush in Mine sweeper is a fuse: when it burns out, a mine goes off */
     fuseOut: function (m) {
@@ -1441,7 +1495,9 @@
     },
     NUM_COLS: [null, 'pop', 'accent', 'primary', 'ink', 'ink', 'ink', 'ink', 'ink'],
     draw: function (m, t) {
+      var pops = [];
       Mines.each(m, function (x, c, r) {
+        if (x.open && x.openAt && G.clock < x.openAt + 170) pops.push({ c: c, r: r, k: clamp((G.clock - x.openAt) / 170, 0, 1) });
         if (x.open) {
           if (x.boom) {
             box(c, r, C.primary, 1);
@@ -1481,6 +1537,7 @@
           ctx.closePath(); ctx.fill();
         }
       });
+      pops.forEach(function (p) { tile(p.c, p.r, C['surface-alt'], 1 + (cell / 2 - 1) * p.k); });
       if (m.ping) {
         ctx.globalAlpha = Math.min(1, m.ping.t / 600) * (0.7 + Math.sin(t / 120) * 0.3);
         ctx.strokeStyle = C.secondary; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
@@ -1541,7 +1598,7 @@
         m.fireT = 280;
         var angles = m.spreadT > 0 ? [-3, 0, 3] : [0];
         angles.forEach(function (vx) { m.shots.push({ x: s.x, y: SY - 0.2, vx: vx }); });
-        sfx('open');
+        sfx('zap');
       }
       m.shots.forEach(function (b) { b.y -= 18 * dt; b.x += b.vx * dt; });
       m.shots = m.shots.filter(function (b) { return b.y > -0.5 && b.x > -0.5 && b.x < COLS + 0.5; });
@@ -1609,7 +1666,7 @@
       if (pc) {
         pc.y += 4 * dt;
         if (pc.y + 0.3 >= SY - 0.2 && pc.y - 0.3 <= SY + 0.5 && Math.abs(pc.x - s.x) <= SHIP_W / 2 + 0.3) {
-          m.pcap = null; m.spreadT = 7000; toast('Spread shot!'); sfx('life'); burst(s.x, SY, 'accent', 12);
+          m.pcap = null; m.spreadT = 7000; toast('Spread shot!'); bigText('SPREAD SHOT!', 'accent'); sfx('powerup'); burst(s.x, SY, 'accent', 12); ring(s.x, SY, 'accent', 2);
         } else if (pc.y > ROWS + 0.5) m.pcap = null;
       }
     },
@@ -1618,7 +1675,7 @@
       d.hp--;
       if (d.hp > 0) { sfx('bonk'); burst(cx, cy, 'ink-muted', 4); return; }
       m.drones.splice(j, 1);
-      gain(15, cx, cy); sfx('hit'); burst(cx, cy, DRONE_COLS[d.r % 4], 8);
+      gain(15, cx, cy); sfx('boom'); burst(cx, cy, DRONE_COLS[d.r % 4], 10); ring(cx, cy, DRONE_COLS[d.r % 4], 1.1);
       if (d.star) { m.capsule = { x: cx, y: cy }; toast('Catch the star!'); sfx('star'); }
       if (d.power) { m.pcap = { x: cx, y: cy }; toast('Catch it for spread shot!'); }
       if (!m.drones.length && !m.capsule) morph();
@@ -1675,6 +1732,9 @@
       m.bombs.forEach(function (b) { ctx.fillRect((b.x - 0.08) * cell, b.y * cell, cell * 0.16, cell * 0.3); });
       if (!(m.invuln > 0 && Math.floor(t / 100) % 2)) {
         var sx = m.ship.x * cell, sy = SY * cell;
+        ctx.fillStyle = C.secondary;
+        var fl = cell * (0.12 + Math.random() * 0.14);
+        ctx.fillRect(sx - cell * 0.12, sy + cell * 0.55, cell * 0.24, fl);
         ctx.fillStyle = C.pop;
         ctx.fillRect(sx - cell * 0.5, sy + cell * 0.25, cell, cell * 0.3);
         ctx.fillRect(sx - cell * 0.26, sy + cell * 0.02, cell * 0.52, cell * 0.25);
@@ -1716,7 +1776,7 @@
     G.state = 'play';
     hideOverlay();
     last = performance.now();
-    sfx('eat');
+    sfx('start');
     Music.stop(); Music.start();
   }
 
@@ -1759,7 +1819,8 @@
       snap.getContext('2d').drawImage(canvas, 0, 0);
     } catch (e) { snap = null; }
 
-    glow(); sfx('morph');
+    glow(); sfx('morph'); sfx('whoosh');
+    starBurst(COLS / 2, ROWS / 2); shakeBig(6);
     G.nextMode = next;
     G.state = 'morph'; G.morphT = 0;
     startMode(next);
@@ -1794,6 +1855,8 @@
 
   function gameOver() {
     G.state = 'over';
+    sfx('gameover');
+    if (!G.comfort && G.score > 0 && G.score >= G.best) setTimeout(function () { sfx('newbest'); }, 900);
     Music.stop();
     G.overAt = performance.now();
     setTimeout(function () { if (G.state === 'over') showOverlay('over'); }, 450);
@@ -2043,16 +2106,19 @@
   function refit() { if (padEl.offsetHeight !== lastPadH) { lastPadH = padEl.offsetHeight; resize(); } }
 
   /* ---------- HUD ---------- */
-  var lastScore = -1;
+  var lastScore = -1, shownScore = 0;
   function setText(node, s) { if (node.textContent !== s) node.textContent = s; }
   function updateHud() {
     if (G.score !== lastScore) {
-      setText(el.score, String(G.score));
       if (lastScore >= 0 && G.score > lastScore && !reduced) {
         el.score.classList.remove('bump'); void el.score.offsetWidth; el.score.classList.add('bump');
       }
+      if (G.score < lastScore || reduced) shownScore = G.score;
       lastScore = G.score;
     }
+    /* the score counter rolls up to the new total */
+    if (shownScore !== G.score) shownScore = Math.min(G.score, shownScore + Math.max(1, Math.ceil((G.score - shownScore) * 0.18)));
+    setText(el.score, String(shownScore));
     setText(el.combo, G.combo > 1 && G.state === 'play' ? '×' + G.combo : '');
     setText(el.best, G.comfort ? '–' : String(G.best));
     var livesKey = G.comfort ? 'comfort' : String(G.lives);
@@ -2145,16 +2211,110 @@
     }
   }
 
-  /* a small tag on the board says which twist is on and how long it has left */
+  /* ---------- perks: power-ups and twists you can see and feel ---------- */
   var TWIST_TAGS = { mirror: '⇄ MIRROR', turbo: 'TURBO', golden: '×2 GOLDEN' };
-  function drawTwistTag() {
-    if (!G.twist || G.state !== 'play') return;
-    var label = TWIST_TAGS[G.twist] + ' ' + Math.ceil(G.twistT / 1000) + 's', fs = Math.max(10, Math.round(cell * 0.36));
+  /* everything active right now, each with a timer (left/total) for its bar */
+  function activePerks() {
+    var list = [], m = G.m;
+    if (G.state !== 'play' || !m) return list;
+    if (G.twist) list.push({ key: G.twist, label: TWIST_TAGS[G.twist], left: G.twistT, total: TWIST_MS, twist: true });
+    if (G.mode === 'snake' && m.slowT > 0) list.push({ key: 'slow', label: 'SLOW MOTION', left: m.slowT, total: 5000 });
+    if (G.mode === 'shooter' && m.spreadT > 0) list.push({ key: 'spread', label: 'SPREAD SHOT', left: m.spreadT, total: 7000 });
+    if (G.mode === 'bricks' && m.balls && m.balls.length > 1) list.push({ key: 'multi', label: 'MULTIBALL ×' + m.balls.length, left: 1, total: 1 });
+    if (G.mode === 'mines' && m.ping) list.push({ key: 'radar', label: 'RADAR', left: m.ping.t, total: 4500 });
+    return list;
+  }
+  /* badges in the top-left corner, each with a shrinking timer bar */
+  function drawPerks(t) {
+    var list = activePerks(), fs = Math.max(10, Math.round(cell * 0.34)), h = fs * 1.7;
+    /* in Brick breaker and Shooter the action is at the top, so badges stack up from just above the paddle or ship */
+    var bottom = G.mode === 'bricks' || G.mode === 'shooter';
+    var y = bottom ? cell * (ROWS - 1.9) - list.length * (h + 7) : 5;
     ctx.font = font(fs, 700);
-    var w = ctx.measureText(label).width + fs * 1.2, h = fs * 1.7, x = 5, y = 5;
-    ctx.fillStyle = C.secondary; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#2e2620'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+    list.forEach(function (p) {
+      var label = p.label + (p.total > 1 ? ' ' + Math.ceil(p.left / 1000) + 's' : '');
+      var w = ctx.measureText(label).width + fs * 1.2, x = 5;
+      var pulse = p.left < 2500 && p.total > 1 && Math.floor(t / 180) % 2;   /* blinks when nearly over */
+      ctx.globalAlpha = pulse ? 0.55 : 1;
+      ctx.fillStyle = p.twist ? C.secondary : C.accent; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = p.twist ? '#2e2620' : C.surface;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + w / 2, y + h / 2);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = C.ink; ctx.fillRect(x, y + h, w * clamp(p.left / p.total, 0, 1), 3);
+      y += h + 7;
+    });
+  }
+  /* ambient effects while a perk is on */
+  var ambientT = 0;
+  function perkAmbient(dt) {
+    var list = activePerks();
+    stage.classList.toggle('perk', list.length > 0);
+    if (!list.length || reduced) return;
+    ambientT += dt;
+    if (ambientT < 70) return;
+    ambientT = 0;
+    var m = G.m;
+    list.forEach(function (p) {
+      if (p.key === 'golden') {
+        FX.push({ x: Math.random() * COLS, y: ROWS + 0.2, vx: 0, vy: -3 - Math.random() * 2, life: 1, sz: 0.12 + Math.random() * 0.1, col: 'secondary', rise: true });
+      } else if (p.key === 'spread') {
+        burst(m.ship.x, SY + 0.4, 'accent', 1);
+      } else if (p.key === 'multi') {
+        burst(m.paddle.x + (Math.random() - 0.5) * m.paddle.w, PY + 0.2, 'accent', 1);
+      }
+    });
+  }
+  function drawPerkAmbient(t) {
+    var list = activePerks(), W = cell * COLS, H = cell * ROWS;
+    list.forEach(function (p) {
+      if (p.key === 'slow') {
+        /* a calm tint with slow ripples drifting down */
+        ctx.globalAlpha = 0.08; ctx.fillStyle = C.accent; ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = 0.25; ctx.fillStyle = C.accent;
+        for (var i = 0; i < 3; i++) { var yy = ((t / 22 + i * H / 3) % H); ctx.fillRect(0, yy, W, 2); }
+        ctx.globalAlpha = 1;
+      } else if (p.key === 'turbo' && !reduced) {
+        /* speed streaks down both sides */
+        ctx.globalAlpha = 0.35; ctx.fillStyle = C['ink-muted'];
+        for (var k = 0; k < 6; k++) {
+          var sy = ((t * 0.9 + k * H / 6) % (H + cell * 2)) - cell * 2;
+          ctx.fillRect(3 + (k % 2) * 5, sy, 2, cell * 1.4);
+          ctx.fillRect(W - 5 - (k % 2) * 5, (sy + H / 2) % (H + cell * 2) - cell * 2, 2, cell * 1.4);
+        }
+        ctx.globalAlpha = 1;
+      } else if (p.key === 'mirror') {
+        /* arrows pulse at both edges */
+        ctx.globalAlpha = 0.25 + 0.2 * Math.sin(t / 200);
+        text('⇄', cell * 0.45, H / 2, Math.round(cell * 0.7), C.secondary);
+        text('⇄', W - cell * 0.45, H / 2, Math.round(cell * 0.7), C.secondary);
+        ctx.globalAlpha = 1;
+      }
+    });
+  }
+
+  var STARS = [];
+  for (var si = 0; si < 45; si++) STARS.push({ x: Math.random() * COLS, y: Math.random() * ROWS, v: 0.6 + Math.random() * 2.2, s: Math.random() < 0.2 ? 0.09 : 0.05 });
+  var DRIFT = [[1.5, 2.5, 4, 'pop'], [6, 8.5, 5, 'accent'], [0.5, 11.5, 3, 'secondary'], [6.5, 1, 2.5, 'primary']];
+  function drawBackdrop(t) {
+    if (G.mode === 'shooter') {
+      ctx.fillStyle = C['ink-muted'];
+      STARS.forEach(function (st) {
+        var y = reduced ? st.y : (st.y + t / 1000 * st.v) % ROWS;
+        ctx.globalAlpha = 0.3 + st.s * 4;
+        ctx.fillRect(st.x * cell, y * cell, st.s * cell, st.s * cell * 2.2);
+      });
+      ctx.globalAlpha = 1;
+      return;
+    }
+    if (G.mode === 'mines') return;   /* keep the thinking game calm */
+    DRIFT.forEach(function (q, i) {
+      var x = (q[0] + (reduced ? 0 : Math.sin(t / 4200 + i) * 0.9)) * cell;
+      var y = (q[1] + (reduced ? 0 : Math.cos(t / 5300 + i * 2) * 0.9)) * cell, sz = q[2] * cell;
+      ctx.globalAlpha = 0.045; ctx.fillStyle = C[q[3]]; ctx.fillRect(x, y, sz, sz);
+      ctx.globalAlpha = 0.09; ctx.strokeStyle = C[q[3]]; ctx.lineWidth = 2; ctx.strokeRect(x, y, sz, sz);
+    });
+    ctx.globalAlpha = 1;
   }
 
   function draw(t) {
@@ -2163,6 +2323,7 @@
     ctx.fillRect(0, 0, W, H);
     ctx.save();
     if (G.shake > 0) ctx.translate((Math.random() - 0.5) * G.shake, (Math.random() - 0.5) * G.shake);
+    drawBackdrop(t);
     /* Prairie grid: horizontal lines lead, verticals stay faint */
     ctx.strokeStyle = C.line; ctx.lineWidth = 1;
     ctx.globalAlpha = 0.5; ctx.beginPath();
@@ -2172,10 +2333,11 @@
     for (var c = 1; c < COLS; c++) { ctx.moveTo(c * cell + 0.5, 0); ctx.lineTo(c * cell + 0.5, H); }
     ctx.stroke();
     ctx.globalAlpha = 1;
+    if (G.state === 'play') drawPerkAmbient(t);
     if (G.m) MODES[G.mode].draw(G.m, t);
     drawFX();
     ctx.restore();
-    drawTwistTag();
+    drawPerks(t);
     if (G.flash > 0) {
       ctx.globalAlpha = G.flash * (G.flashCol === 'primary' ? 0.35 : 0.25);
       ctx.fillStyle = C[G.flashCol]; ctx.fillRect(0, 0, W, H);
@@ -2195,7 +2357,9 @@
     requestAnimationFrame(frame);
   }
   function tick(dt) {
+    G.clock += dt;
     updateFX(dt);
+    if (G.state === 'play') perkAmbient(dt); else stage.classList.remove('perk');
     if (G.state === 'play') {
       if (G.freeze > 0) { G.freeze -= dt; return; }
       G.modeT += dt;
