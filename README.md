@@ -7,7 +7,7 @@ pieces. Play all five to finish a loop; each loop gets a little faster.
 
 **Type:** website, plain HTML/CSS/JS (no build step).
 
-**Play:** https://spreck79.github.io/starshift/
+**Play:** https://starshift.spreck79.com/
 
 ## Play locally
 
