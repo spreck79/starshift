@@ -787,7 +787,7 @@
     progress: function (m) { return m.star ? 1 : m.eaten / Snake.need(); },
     goal: function (m) {
       return m.star ? 'Grab the star to morph! A longer snake means more bricks.'
-        : 'Eat snacks: ' + Math.min(m.eaten, Snake.need()) + ' of ' + Snake.need() + ', then a star appears';
+        : (coarse ? 'Swipe anywhere, or tap where to turn. ' : '') + 'Eat snacks: ' + Math.min(m.eaten, Snake.need()) + ' of ' + Snake.need() + ', then a star appears';
     },
     draw: function (m, t) {
       m.bonus.forEach(function (p) { box(p.c, p.r, C.accent, cell * 0.3); });
@@ -2133,9 +2133,40 @@
              y: (e.clientY - r.top - 2) / ((r.height - 4) / ROWS) };
   }
   var pointerDown = false;
+
+  /* ---------- Snake on touch screens ----------
+     Swipe anywhere on the screen (not just the board), or tap where you want to go:
+     moving up/down, tap left or right of the head; moving sideways, tap above or below it. */
+  var sw = null, SWIPE_PX = 26;
+  function snakeTouch() { return G.state === 'play' && G.mode === 'snake' && G.m; }
+  document.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' || !snakeTouch()) return;
+    if (e.target.closest && e.target.closest('button, a, input, summary')) return;
+    sw = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!sw || !snakeTouch()) return;
+    var dx = e.clientX - sw.x, dy = e.clientY - sw.y, ax = Math.abs(dx), ay = Math.abs(dy);
+    if (Math.max(ax, ay) < SWIPE_PX) return;
+    if (ax < ay * 1.25 && ay < ax * 1.25) return;   /* too diagonal: wait until it's clearly one way */
+    Snake.key(G.m, mirrorKey(ax > ay ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')));
+    sw.x = e.clientX; sw.y = e.clientY; sw.moved = true;
+  });
+  document.addEventListener('pointerup', function (e) {
+    var s0 = sw; sw = null;
+    if (!s0 || s0.moved || !snakeTouch() || Date.now() - s0.t > 300) return;
+    if (Math.abs(e.clientX - s0.x) > 12 || Math.abs(e.clientY - s0.y) > 12) return;   /* a swipe that never committed, not a tap */
+    var m = G.m, h = m.body[0], r = canvas.getBoundingClientRect(), cs = (r.width - 4) / COLS;
+    var hx = r.left + 2 + (h.c + 0.5) * cs, hy = r.top + 2 + (h.r + 0.5) * cs;
+    var last = m.queue.length ? m.queue[m.queue.length - 1] : m.dir;
+    var k = last.r !== 0 ? (e.clientX < hx ? 'left' : 'right') : (e.clientY < hy ? 'up' : 'down');
+    Snake.key(m, mirrorKey(k));
+  });
+  document.addEventListener('pointercancel', function () { sw = null; });
   canvas.addEventListener('pointerdown', function (e) {
     if (G.state !== 'play') return;
     e.preventDefault();
+    if (G.mode === 'snake' && e.pointerType !== 'mouse') return;   /* see "Snake on touch screens" */
     pointerDown = true;
     try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
     var md = MODES[G.mode]; if (md.down) md.down(G.m, toCell(e), e);
@@ -2237,6 +2268,7 @@
     }
     if (G.twist && G.state !== 'title') goal = TWISTS[G.twist].name.toUpperCase() + ' TWIST · ' + goal;
     setText(el.goal, goal);
+    document.body.classList.toggle('playing', G.state === 'play' || G.state === 'morph');
   }
 
   /* ---------- draw ---------- */

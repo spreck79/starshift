@@ -200,3 +200,6 @@ footer { align-items: center; gap: 16px; }
 .pip.new { animation: pipnew .5s ease-out 3; }
 @keyframes pipnew { 50% { transform: scale(1.6); background: var(--secondary); } }
 @media (prefers-reduced-motion: reduce) { .pip.new { animation: none; } }
+
+/* while a game is running on a touch screen, the page doesn't scroll, so swipes always steer */
+@media (pointer: coarse) { body.playing { touch-action: none; overflow: hidden; } }
