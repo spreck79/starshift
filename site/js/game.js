@@ -2050,6 +2050,22 @@
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
   document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  /* iPhone Safari ignores the no-zoom setting for double taps, so stop them here.
+     On the board: touches never zoom (the game reads them as pointer events anyway).
+     Elsewhere: a quick second tap doesn't zoom; if it was on a button, the button is still pressed. */
+  canvas.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('touchend', function (e) { e.preventDefault(); }, { passive: false });
+  var lastTapAt = 0;
+  document.addEventListener('touchend', function (e) {
+    var now = Date.now(), t = e.target;
+    var typing = t && t.closest && t.closest('input, textarea, select');
+    if (now - lastTapAt < 380 && !typing) {
+      e.preventDefault();
+      var btn = t && t.closest && t.closest('button, a, summary');
+      if (btn) btn.click();
+    }
+    lastTapAt = now;
+  }, { passive: false });
   document.addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0', '_'].indexOf(e.key) >= 0) e.preventDefault();
   });
