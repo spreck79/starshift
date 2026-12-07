@@ -707,7 +707,13 @@
       for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) if (!Snake.occupied(m, c, r)) free.push({ c: c, r: r });
       return free.length ? free[rnd(free.length)] : null;
     },
-    interval: function (m) { return Math.max(90, 150 - G.loop * 12) * slower() * (m && m.slowT > 0 ? 1.7 : 1); },
+    /* ms per step: eases in over the first 7 s of the mode, speeds up gently each loop, turbo is milder here */
+    interval: function (m) {
+      var base = Math.max(105, 150 - G.loop * 8);
+      var easeIn = 1 + 0.5 * Math.max(0, 1 - G.modeT / 7000);
+      var turbo = G.twist === 'turbo' ? 0.88 : 1;
+      return base * easeIn * turbo * (m && m.slowT > 0 ? 1.7 : 1);
+    },
     update: function (m, dt) {
       if (m.slowT > 0) { m.slowT -= dt; if (m.slowT <= 0) toast('Back to full speed'); }
       if (m.gold) { m.goldT -= dt; if (m.goldT <= 0) m.gold = null; }
