@@ -1,3 +1,7 @@
+/**
+ * @OnlyCurrentDoc
+ * Limits this script to the one Sheet it is attached to (Starshift scores).
+ */
 /* Starshift name check. Copyright (c) 2026 spreck79, MIT License.
    Blocks hateful, bullying and rude nicknames for the high-score board.
    The same function runs in the Google Apps Script (server/leaderboard.gs), so the
