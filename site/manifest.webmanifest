@@ -1,7 +1,7 @@
 {
   "name": "Starshift",
   "short_name": "Starshift",
-  "description": "One game, five shapes. Grab the star and the board morphs. A spreck79 side quest.",
+  "description": "One game, six shapes. Grab the star and the board morphs. A spreck79 side quest.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

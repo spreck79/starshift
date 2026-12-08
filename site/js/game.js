@@ -654,7 +654,7 @@
     soundOn = soundMode !== 'off';
     store(SOUND_KEY, soundMode);
     soundLabel();
-    if (soundMode === 'all' && G.state === 'play') Music.start(); else Music.stop();
+    if (soundMode === 'all' && (G.state === 'play' || G.state === 'morph')) Music.start(); else Music.stop();
     sfx('eat');
   });
   soundLabel();
@@ -1259,7 +1259,7 @@
         });
       });
       m.piece = null; m.softLock = true; m.acc = 0;
-      if (top) { loseLife('Stacked out!'); return; }
+      if (top) { Blocks.oneUpGone(m); loseLife('Stacked out!'); return; }
       sfx('drop');
       /* the bomb blasts a 3x3 area under it (its own row and two below), sparing star cells */
       bombs.forEach(function (bm) {
@@ -1269,6 +1269,7 @@
           var x = m.grid[rr2][cc];
           if (x && !x.star) { m.grid[rr2][cc] = null; n++; burst(cc + 0.5, rr2 + 0.5, x.col === 'junk' ? 'ink-muted' : x.col, 3); }
         }
+        Blocks.oneUpGone(m);
         if (n) { gain(5 * n, bm.c + 0.5, bm.r + 0.5); G.flash = 0.8; G.flashCol = 'primary'; shakeBig(12); sfx('boom'); ring(bm.c + 0.5, bm.r + 1.5, 'primary', 2.5); bigText('BOOM!', 'primary'); }
       });
       var full = [];
@@ -1318,6 +1319,13 @@
       Blocks.lock(m);
     },
     /* losing a life clears only the top of the stack; the rest stays to carry on */
+    /* the 1UP square was blown up or lost: let the next 1UP come */
+    oneUpGone: function (m) {
+      if (!G.oneUp || G.oneUp.mode !== 'blocks' || m.oneupPending) return;
+      var inPiece = m.piece && m.piece.sh.some(function (row) { return row.indexOf(4) >= 0; });
+      var onBoard = m.grid.some(function (row) { return row.some(function (x) { return x && x.oneup; }); });
+      if (!inPiece && !onBoard) missOneUp();
+    },
     /* stuck at the top: the bottom half of the stack explodes and the rest drops down */
     lifeLost: function (m) {
       var used = [];
@@ -1329,6 +1337,7 @@
       });
       m.grid.splice(ROWS - blast, blast);
       while (m.grid.length < ROWS) m.grid.unshift(Blocks.emptyRow());
+      Blocks.oneUpGone(m);
       ring(COLS / 2, ROWS - blast / 2, 'primary', 4); shakeBig(10);
       setTimeout(function () { if (G.mode === 'blocks' && G.state === 'play') { bigText('BOOM!', 'primary'); sfx('boom'); } }, 250);
       var starLeft = m.grid.some(function (row) { return row.some(function (x) { return x && x.star; }); });
@@ -1569,7 +1578,7 @@
         }
         x.open = true; x.boom = true; ring(c + 0.5, r + 0.5, 'primary', 2.2); sfx('boom'); loseLife('Boom!'); return;
       }
-      if (same(m.oneup, { c: c, r: r }) && !x.mine) { Mines.flood(m, c, r); Mines.checkOneUp(m); return; }
+      if (same(m.oneup, { c: c, r: r }) && !x.mine) { Mines.flood(m, c, r); Mines.checkRadar(m); Mines.checkOneUp(m); return; }
       var opened = Mines.flood(m, c, r);
       Mines.checkOneUp(m);
       Mines.checkRadar(m);
@@ -1924,15 +1933,14 @@
       var m = { lane: 2, x: laneX(2), jumpT: 0, obs: [], snacks: [], pickups: [], dist: 0, next: 4,
         star: null, starShown: false, shieldT: 0, invuln: 0, spawned: 0, g: null, landed: [], oneup: null };
       /* leftover pieces become walls at the start of the track, but every row keeps a way through */
-      var rows = {};
+      var rows = {}, safe = rnd(LANES);
       carry.forEach(function (p) {
         var y = Math.floor(p.r / 2) - 2;   /* rows -2 .. 5, the top of the board */
         if (y > 6) return;
         (rows[y] = rows[y] || {})[clamp(Math.floor(p.c / 2), 0, LANES - 1)] = true;
       });
       Object.keys(rows).forEach(function (y) {
-        var lanes = Object.keys(rows[y]).map(Number);
-        if (lanes.length >= LANES) lanes.splice(rnd(lanes.length), 1);
+        var lanes = Object.keys(rows[y]).map(Number).filter(function (l) { return l !== safe; });
         lanes.forEach(function (l) {
           m.obs.push({ lane: l, y: +y, kind: 'wall' });
           if (+y >= 0) m.landed.push({ c: l * 2, r: +y, col: 'ink-muted' }, { c: l * 2 + 1, r: +y, col: 'ink-muted' });
@@ -2137,12 +2145,12 @@
     }
     G.m = MODES[mode].init(G.carry || []);
     if (keepGrow) G.m.grow = keepGrow;
-    if (blasted.length) setTimeout(function () {
-      if (G.mode !== 'blocks' || G.state !== 'play') return;
+    G.pendingBlast = null;
+    if (blasted.length) G.pendingBlast = function () {
       blasted.forEach(function (p, i) { if (i % 2 === 0) burst(p.c + 0.5, p.r + 0.5, p.col || 'ink-muted', 3); });
       ring(COLS / 2, ROWS - 2, 'primary', 4); shakeBig(10); G.flash = 0.6; G.flashCol = 'primary';
       bigText('BOOM!', 'primary'); sfx('boom');
-    }, MORPH_MS);
+    };
     G.carry = [];
     renderPad();
   }
@@ -2150,6 +2158,7 @@
   function newGame(comfort, free) {
     G.comfort = !!comfort;
     G.free = free && MODES[free] ? free : null;
+    G.bestAtStart = G.best;
     G.freeStars = 0;
     G.score = 0; G.lives = 3; G.loop = 0; G.carry = []; G.lostThisLoop = false;
     G.combo = 1; G.comboN = 0; G.comboT = 0; G.lastMsg = ''; G.twist = null; G.lastTwist = null; G.twistT = 0; G.mfx = null; G.visits = {}; G.jumpTaught = false;
@@ -2243,7 +2252,7 @@
   function gameOver() {
     G.state = 'over';
     sfx('gameover');
-    if (!G.comfort && !G.free && G.score > 0 && G.score >= G.best) setTimeout(function () { sfx('newbest'); }, 900);
+    if (!G.comfort && !G.free && G.score > 0 && G.score > G.bestAtStart) setTimeout(function () { sfx('newbest'); }, 900);
     Music.stop();
     G.overAt = performance.now();
     setTimeout(function () { if (G.state === 'over') showOverlay('over'); }, 450);
@@ -2280,6 +2289,7 @@
 
   /* ---------- overlay screens ---------- */
   function showOverlay(kind) {
+    G.overlayKind = kind;
     var h = '';
     if (kind === 'title') {
       h = '<h2>One game. Six shapes.</h2>' +
@@ -2304,7 +2314,7 @@
         (G.comfort ? '<button class="btn ghost" type="button" data-act="end">End run</button>' : '') +
         '<button class="btn ghost" type="button" data-act="menu">Menu</button></div>';
     } else if (kind === 'over') {
-      var newBest = !G.comfort && !G.free && G.score > 0 && G.score >= G.best;
+      var newBest = !G.comfort && !G.free && G.score > 0 && G.score > G.bestAtStart;
       var canPost = LB_URL && !G.comfort && !G.free && G.score > 0 && !DEBUG;   /* test mode never posts scores */
       h = '<h2>' + (G.comfort ? 'Nice run' : 'Game over') + '</h2>' +
         (G.lastMsg && !G.comfort ? '<p class="cause">' + esc(G.lastMsg) + '</p>' : '') +
@@ -2382,7 +2392,7 @@
     else if (act === 'resume') togglePause();
     else if (act === 'scores') showOverlay('scores');
     else if (act === 'end') { G.state = 'over'; Music.stop(); showOverlay('over'); }
-    else if (act === 'menu') { Music.stop(); G.state = 'title'; G.m = Snake.init([]); G.mode = 'snake'; renderPad(); showOverlay('title'); }
+    else if (act === 'menu') { Music.stop(); G.free = null; G.comfort = false; G.twist = null; G.oneUp = null; G.rush = null; G.state = 'title'; G.m = Snake.init([]); G.mode = 'snake'; renderPad(); showOverlay('title'); }
   });
 
   /* ---------- touch buttons ---------- */
@@ -2485,7 +2495,7 @@
     if (!k) return;
     var onButton = tag === 'BUTTON' || tag === 'SUMMARY';
     if (G.state === 'title' || G.state === 'over') {
-      if (k === 'action' && !onButton && G.state === 'title') { e.preventDefault(); newGame(false); }
+      if (k === 'action' && !onButton && G.state === 'title' && G.overlayKind === 'title') { e.preventDefault(); newGame(false); }
       return;
     }
     if (G.state !== 'play') { if (!onButton) e.preventDefault(); return; }
@@ -2532,7 +2542,7 @@
     var hx = r.left + 2 + (h.c + 0.5) * cs, hy = r.top + 2 + (h.r + 0.5) * cs;
     var last = m.queue.length ? m.queue[m.queue.length - 1] : m.dir;
     var k = last.r !== 0 ? (e.clientX < hx ? 'left' : 'right') : (e.clientY < hy ? 'up' : 'down');
-    Snake.key(m, mirrorKey(k));
+    Snake.key(m, k);
   });
   document.addEventListener('pointercancel', function () { sw = null; });
   canvas.addEventListener('pointerdown', function (e) {
@@ -2740,7 +2750,7 @@
       m.oneup = { c: laneX(rnd(LANES)), r: -1 };
     } else if (G.mode === 'mines') {
       var hid = [];
-      Mines.each(m, function (x, c, r) { if (!x.open && !x.mine && !x.flag && !same(m.star, { c: c, r: r })) hid.push({ c: c, r: r }); });
+      Mines.each(m, function (x, c, r) { if (!x.open && !x.mine && !x.flag && !same(m.star, { c: c, r: r }) && !same(m.radar, { c: c, r: r })) hid.push({ c: c, r: r }); });
       if (!hid.length) return;
       m.oneup = hid[rnd(hid.length)]; o.ttl = 14000;
     } else return;
@@ -2980,6 +2990,8 @@
       G.morphT += dt;
       if (G.morphT >= MORPH_MS) {
         G.state = 'play'; G.mfx = null;
+        if (G.pendingBlast) { var pb = G.pendingBlast; G.pendingBlast = null; if (G.mode === 'blocks') pb(); }
+        if (document.hidden || (sidewaysQ && sidewaysQ.matches)) { togglePause(); return; }
         toast(G.newLoop && G.twist ? TWISTS[G.twist].name + ' twist for 15 seconds! ' + TWISTS[G.twist].help : levelName(G.mode) + '!');
         if (visitCount() >= 2) { bigText(levelName(G.mode).toUpperCase() + '!', 'primary'); sfx('levelup'); }
       }

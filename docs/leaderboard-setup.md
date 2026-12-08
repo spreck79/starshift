@@ -26,7 +26,7 @@ The game then shows a **High scores** button and a nickname box after each game.
 - **Cheating:** a browser game can't fully stop fake scores. The script refuses
   scores that are impossible for the loop reached, and one score per name every
   20 seconds. Delete any row you don't like.
-- **Comfort mode** scores are never sent.
+- **Comfort mode** and **Free play** scores are never sent.
 - **Privacy:** nicknames and scores are public on the board. The Sheet stays
   private to you; players only see the top 10 names and scores.
 - **Updating the script:** after pasting new code, use **Deploy > Manage

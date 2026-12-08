@@ -7,6 +7,8 @@ var MorphNames = (function () {
   var ANY = ["avttre", "avttn", "snttbg", "sntbg", "ergneq", "genaal", "xvxr", "puvax", "jrgonpx", "enturnq", "gbjryurnq", "ornare", "anmv", "uvgyre", "urvy", "xxx", "fvrturvy", "juvgrcbjre", "juvgrcevqr", "xvyylbhefrys", "arpxlbhefrys", "fhvpvqr", "encvfg", "zbyrfg", "crqb", "crqbcuvyr", "cnrqb", "shpx", "fuvg", "phag", "ovgpu", "juber", "fyhg", "chffl", "nffubyr", "onfgneq", "cravf", "intvan", "cbea", "qhzonff", "fuvgurnq", "wnpxnff", "zbgures", "arteb", "tlcfl", "fcnfgvp"];
   var WHOLE = ["xlf", "qvr", "xvyy", "encr", "snt", "fcvp", "tbbx", "pbba", "qlxr", "ubzb", "nff", "qvpx", "pbpx", "gvgf", "obbo", "frk", "cvff", "gjng", "ybfre", "vqvbg", "fghcvq", "qhzo", "zbeba", "htyl", "sngfb", "snggl", "sernx", "perrc", "fhpxf", "ungr", "ungre", "abobql", "jbeguyrff"];
   var DIGITS = ["1488", "14words"];
+  var ALLOW = ["scunthorpe", "hitchcock", "shuttlecock", "peacock", "cockatoo", "cockpit", "raccoon", "racoon", "cocoon", "tycoon",
+    "therapist", "therapy", "speedo", "torpedo", "dickens", "grapes", "grape", "drape", "scrape", "spicy", "spice", "assassin", "classic", "glass", "grass", "brass", "bass", "pass"];
   var LEET = { "0": "o", "1": "i", "2": "z", "3": "e", "4": "a", "5": "s", "6": "g", "7": "t", "8": "b", "9": "g",
     "@": "a", "$": "s", "!": "i", "|": "i", "+": "t", "(": "c", "<": "c" };
 
@@ -32,6 +34,12 @@ var MorphNames = (function () {
     var joined = tokens.join("");
     var squashed = collapse(joined);
     var lettersOnly = lower.replace(/[^a-z]/g, "");   /* catches "k1ll" style where digits are just noise */
+    /* everyday words that happen to contain a blocked word are allowed, but only as a whole word on their own
+       (so "Peacock" is fine, while "the rapist" written with a space is still caught) */
+    function unallow(list) { return list.map(function (tk) { return ALLOW.indexOf(tk) >= 0 ? "" : tk; }).filter(Boolean); }
+    tokens = unallow(tokens);
+    joined = tokens.join(""); squashed = collapse(joined);
+    lettersOnly = unallow(lower.split(/[^a-z]+/).filter(Boolean)).join("");
 
     for (var a = 0; a < ANY.length; a++) {
       var w = ANY[a];
@@ -114,7 +122,7 @@ function doPost(e) {
   if (!isFinite(score) || score < 1 || score > MAX_SCORE) return json_({ ok: false, reason: 'That score does not look right.' });
   if (loop < 1 || loop > 99) return json_({ ok: false, reason: 'That score does not look right.' });
   // generous per-loop ceiling: combos, star rush, Golden x2 and 1UP bonuses can add up fast
-  if (score > 40000 * loop * loop) return json_({ ok: false, reason: 'That score does not look right.' });
+  if (score > 150000 * loop) return json_({ ok: false, reason: 'That score does not look right.' });
 
   // one score per name every 20 seconds, to slow down spam
   var cache = CacheService.getScriptCache();
