@@ -60,7 +60,7 @@ var MorphNames = (function () {
    --------------------------------------------------------------------------- */
 
 var SHEET_NAME = 'Scores';
-var MAX_SCORE = 2000000;     // anything above this is treated as fake
+var MAX_SCORE = 5000000;     // anything above this is treated as fake
 var TOP_N = 10;
 
 function sheet_() {
@@ -113,7 +113,8 @@ function doPost(e) {
   var loop = Math.floor(Number(data.loop)) || 1;
   if (!isFinite(score) || score < 1 || score > MAX_SCORE) return json_({ ok: false, reason: 'That score does not look right.' });
   if (loop < 1 || loop > 99) return json_({ ok: false, reason: 'That score does not look right.' });
-  if (score > 8000 * loop * loop) return json_({ ok: false, reason: 'That score does not look right.' });
+  // generous per-loop ceiling: combos, star rush, Golden x2 and 1UP bonuses can add up fast
+  if (score > 40000 * loop * loop) return json_({ ok: false, reason: 'That score does not look right.' });
 
   // one score per name every 20 seconds, to slow down spam
   var cache = CacheService.getScriptCache();

@@ -94,6 +94,7 @@ footer { display: flex; justify-content: flex-end; max-width: 560px; margin: 0 a
   background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-sm);
   padding: 6px 10px; cursor: pointer; }
 .tool-btn:hover { border-color: var(--primary); color: var(--primary); }
+.pause-btn { letter-spacing: -.1em; min-width: 40px; }
 button { -webkit-tap-highlight-color: transparent; }
 
 /* HUD extras */
@@ -203,3 +204,11 @@ footer { align-items: center; gap: 16px; }
 
 /* while a game is running on a touch screen, the page doesn't scroll, so swipes always steer */
 @media (pointer: coarse) { body.playing { touch-action: none; overflow: hidden; } }
+
+/* narrow phones: tighter header buttons so the logo and tools stay on one line */
+@media (max-width: 400px) {
+  .tools { gap: 4px; }
+  .tool-btn, .s79-theme-toggle { padding: 5px 6px; letter-spacing: .04em; }
+  .pause-btn { min-width: 32px; }
+  .bar { padding-left: 10px; padding-right: 10px; }
+}

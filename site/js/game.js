@@ -159,19 +159,66 @@
       o.setPeriodicWave(WAVES[type]);
     } catch (e) { o.type = 'square'; }
   }
+  /* effects bus: every effect goes through a soft limiter (clean below 0.4, never above 0.6),
+     so a pile-up of booms can't clip, and a count of live effect voices caps CPU */
+  var FXBUS = null, NOISE = null, ENDS = [], LIVE_MAX = 48;
+  function fxOut() {
+    if (FXBUS) return FXBUS;
+    try {
+      var ws = AC.createWaveShaper(), N = 2048, curve = new Float32Array(N);
+      for (var i = 0; i < N; i++) {
+        var x = i / (N - 1) * 2 - 1, a = Math.abs(x);
+        curve[i] = (x < 0 ? -1 : 1) * (a <= 0.4 ? a : 0.4 + 0.2 * Math.tanh((a - 0.4) / 0.2));
+      }
+      ws.curve = curve;
+      ws.connect(AC.destination);
+      FXBUS = ws;
+    } catch (e) { FXBUS = AC.destination; }
+    return FXBUS;
+  }
+  function noiseBuf() {
+    if (!NOISE) {
+      var len = Math.floor(AC.sampleRate), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      NOISE = buf;
+    }
+    return NOISE;
+  }
+  function track(end) { ENDS.push(end); }
+  /* shared click-free envelope: rise from 0.0001 (4 ms, or a slower swell), then fade out */
+  function env(g, t, dur, vol, att) {
+    att = Math.min(att || 0.004, dur * 0.6);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + att);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
   /* one short note with a click-free envelope and an optional pitch slide */
-  function blip(f, t, dur, type, slide, vol, dest) {
+  function blip(f, t, dur, type, slide, vol, dest, att) {
     var o = AC.createOscillator(), g = AC.createGain();
     setWave(o, type);
     o.frequency.setValueAtTime(f, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    env(g, t, dur, vol, att);
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.03);
+    track(t + dur);
+  }
+  /* a burst of filtered noise: 'noise-lp' (thumps), 'noise-bp' (whooshes), 'noise-hp' (sparkle).
+     f is the filter frequency, slide sweeps it */
+  function hiss(f, t, dur, type, slide, vol, dest, att) {
+    var s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
+    s.buffer = noiseBuf();
+    fl.type = type === 'noise-bp' ? 'bandpass' : type === 'noise-hp' ? 'highpass' : 'lowpass';
+    fl.Q.value = type === 'noise-bp' ? 1.1 : 0.7;
+    fl.frequency.setValueAtTime(f, t);
+    if (slide) fl.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    env(g, t, dur, vol, att);
+    s.connect(fl); fl.connect(g); g.connect(dest);
+    s.start(t, Math.random() * 0.4); s.stop(t + dur + 0.03);
+    track(t + dur);
   }
   /* effects, all in C major so they sit on the tune.
-     each note: [frequency (or a list to pick one from), seconds, wave, slide-to frequency, volume, gap to next note] */
+     each note: [frequency (or a list to pick one from), seconds, wave, slide-to frequency, volume, gap to next note, attack]
+     default volume: pulse 0.045, triangle 0.07, noise 0.2. Music leads play around 0.02, so effects sit on top. */
   var SFX = {
     eat:   [[784, 0.06, 'pulse25', 1175]],
     hit:   [[[1047, 1175, 1319, 1568, 1760], 0.045, 'pulse12']],
@@ -185,23 +232,79 @@
     morph: [[392, 0.06, 'pulse25'], [523, 0.06, 'pulse25'], [659, 0.06, 'pulse25'], [784, 0.06, 'pulse25'],
             [1047, 0.34, 'triangle', 0, 0.06, 0], [784, 0.34, 'pulse25', 0, 0.022]],
     life:  [[523, 0.05, 'pulse25'], [659, 0.05, 'pulse25'], [784, 0.05, 'pulse25'], [1047, 0.05, 'pulse25'], [1319, 0.05, 'pulse25'],
-            [1568, 0.22, 'triangle', 0, 0.06, 0], [2093, 0.22, 'pulse12', 0, 0.018]]
+            [1568, 0.22, 'triangle', 0, 0.06, 0], [2093, 0.22, 'pulse12', 0, 0.018]],
+    /* combos: "ta-ta-TING", the landing note climbs the C chord: E, then G, then high C with a sparkle */
+    combo2: [[880, 0.035, 'pulse25', 0, 0.04, 0.05], [880, 0.035, 'pulse25', 0, 0.04, 0.05],
+             [1319, 0.13, 'triangle', 0, 0.065, 0], [659, 0.1, 'pulse25', 0, 0.02]],
+    combo3: [[988, 0.035, 'pulse25', 0, 0.042, 0.05], [988, 0.035, 'pulse25', 0, 0.042, 0.05],
+             [1568, 0.16, 'triangle', 0, 0.07, 0], [784, 0.12, 'pulse25', 0, 0.022, 0], [1175, 0.12, 'pulse12', 0, 0.014]],
+    combo4: [[1047, 0.035, 'pulse25', 0, 0.045, 0.05], [1047, 0.035, 'pulse25', 0, 0.045, 0.05], [1319, 0.035, 'pulse25', 0, 0.045, 0.045],
+             [2093, 0.26, 'triangle', 0, 0.07, 0], [1047, 0.22, 'pulse25', 0, 0.026, 0], [1568, 0.22, 'pulse12', 0, 0.016, 0],
+             [6000, 0.2, 'noise-hp', 9000, 0.05]],
+    /* explosion: low-passed noise closing down plus a falling sub thump */
+    boom:  [[2200, 0.28, 'noise-lp', 160, 0.3, 0], [140, 0.22, 'triangle', 42, 0.11]],
+    /* laser: tiny soft downward "pew" */
+    zap:   [[[1568, 1760], 0.04, 'triangle', 784, 0.032]],
+    /* hard drop: short dark thud and a low knock */
+    slam:  [[1300, 0.12, 'noise-lp', 120, 0.24, 0], [98, 0.16, 'triangle', 41, 0.12, 0], [196, 0.05, 'pulse25', 98, 0.028]],
+    /* power-up: a G-major run up two octaves, landing on a bright held G */
+    powerup: [[587, 0.04, 'pulse25', 0, 0.04, 0.035], [784, 0.04, 'pulse25', 0, 0.04, 0.035], [988, 0.04, 'pulse25', 0, 0.04, 0.035],
+              [1175, 0.04, 'pulse25', 0, 0.04, 0.035], [1568, 0.2, 'triangle', 0, 0.07, 0], [2349, 0.14, 'pulse12', 0, 0.015]],
+    /* board transforms: band-passed noise swelling up and sweeping high */
+    whoosh: [[350, 0.5, 'noise-bp', 4200, 0.2, 0.5, 0.22]],
+    /* run begins: "da-da-DA-DAAA" G G C E */
+    start: [[784, 0.06, 'pulse25', 0, 0.045, 0.09], [784, 0.06, 'pulse25', 0, 0.045, 0.1], [1047, 0.1, 'pulse25', 0, 0.045, 0.13],
+            [1319, 0.3, 'triangle', 0, 0.07, 0], [1047, 0.26, 'pulse12', 0, 0.018]],
+    /* run over: soft G E D, settling on C (waits for 'lose' to finish first) */
+    gameover: [[784, 0.17, 'triangle', 0, 0.055, 0.16], [659, 0.17, 'triangle', 0, 0.055, 0.16], [587, 0.17, 'triangle', 0, 0.055, 0.17],
+               [523, 0.6, 'triangle', 0, 0.06, 0], [262, 0.55, 'pulse25', 0, 0.018]],
+    /* new best: G G C E, D E, high C held over a C chord */
+    newbest: [[784, 0.06, 'pulse25', 0, 0.045, 0.08], [784, 0.06, 'pulse25', 0, 0.045, 0.08], [1047, 0.06, 'pulse25', 0, 0.045, 0.08],
+              [1319, 0.1, 'pulse25', 0, 0.045, 0.14], [1175, 0.06, 'pulse25', 0, 0.045, 0.08], [1319, 0.06, 'pulse25', 0, 0.045, 0.09],
+              [2093, 0.45, 'triangle', 0, 0.07, 0], [1047, 0.4, 'pulse25', 0, 0.025, 0], [1568, 0.4, 'pulse12', 0, 0.016, 0],
+              [7000, 0.3, 'noise-hp', 10000, 0.04]],
+    /* 1UP appeared: two bell pings, G then high C */
+    oneupspawn: [[1568, 0.14, 'triangle', 0, 0.065, 0], [784, 0.1, 'pulse12', 0, 0.016, 0.12],
+                 [2093, 0.18, 'triangle', 0, 0.065, 0], [1047, 0.14, 'pulse12', 0, 0.016]],
+    /* 1UP grabbed: a zig-zag staircase up (up a 5th, down a 3rd...), then a held C chord with sparkle */
+    oneup: [[523, 0.05, 'pulse25', 0, 0.045, 0.05], [784, 0.05, 'pulse25', 0, 0.045, 0.05], [659, 0.05, 'pulse25', 0, 0.045, 0.05],
+            [1047, 0.05, 'pulse25', 0, 0.045, 0.05], [880, 0.05, 'pulse25', 0, 0.045, 0.05], [1319, 0.05, 'pulse25', 0, 0.045, 0.05],
+            [1175, 0.05, 'pulse25', 0, 0.045, 0.05], [1568, 0.05, 'pulse25', 0, 0.045, 0.06],
+            [2093, 0.42, 'triangle', 0, 0.07, 0], [1047, 0.4, 'pulse25', 0, 0.026, 0], [1568, 0.4, 'pulse12', 0, 0.016, 0],
+            [6500, 0.35, 'noise-hp', 11000, 0.045]],
+    /* mode returns at a higher level: E A D, sweeping up to G */
+    levelup: [[659, 0.035, 'pulse25', 0, 0.04, 0.035], [880, 0.035, 'pulse25', 0, 0.04, 0.035], [1175, 0.04, 'pulse25', 1568, 0.04, 0.04],
+              [1568, 0.15, 'triangle', 0, 0.065, 0], [3136, 0.1, 'pulse12', 0, 0.01]],
+    /* timers: a tiny tick, and a tenser double beep on the leading note B */
+    tick:  [[2093, 0.022, 'triangle', 0, 0.05]],
+    warn:  [[988, 0.04, 'pulse25', 0, 0.04, 0.07], [988, 0.05, 'pulse25', 932, 0.04]]
   };
+  /* fast-repeat effects skip if the same one started very recently; long ones can wait a beat */
+  var SFX_GAP = { zap: 0.06, boom: 0.05, tick: 0.05, hit: 0.035, open: 0.035, eat: 0.035, bonk: 0.035, flag: 0.035, slam: 0.06, warn: 0.2 };
+  var SFX_DELAY = { gameover: 0.6, newbest: 0.7 };
+  var SFX_LAST = {};
   function sfx(name) {
     if (!soundOn || !Object.prototype.hasOwnProperty.call(SFX, name)) return;
     try {
       audio();
-      var t = AC.currentTime + 0.005;
+      var now = AC.currentTime;
+      if (SFX_GAP[name] && SFX_LAST[name] !== undefined && now - SFX_LAST[name] < SFX_GAP[name] && now >= SFX_LAST[name]) return;
+      ENDS = ENDS.filter(function (e) { return e > now; });
+      if (ENDS.length >= LIVE_MAX) return;
+      SFX_LAST[name] = now;
+      var t = now + 0.005 + (SFX_DELAY[name] || 0), out = fxOut();
       SFX[name].forEach(function (n) {
         var f = typeof n[0] === 'number' ? n[0] : n[0][Math.floor(Math.random() * n[0].length)];
-        blip(f, t, n[1], n[2], n[3], n[4] || (n[2] === 'triangle' ? 0.07 : 0.045), AC.destination);
+        var noise = n[2].indexOf('noise') === 0;
+        var vol = n[4] || (noise ? 0.2 : n[2] === 'triangle' ? 0.07 : 0.045);
+        (noise ? hiss : blip)(f, t, n[1], n[2], n[3], vol, out, n[6]);
         t += n.length > 5 ? n[5] : n[1] * 0.9;
       });
     } catch (e) {}
   }
   function tone(freq, dur) {
     if (!soundOn) return;
-    try { audio(); blip(freq, AC.currentTime + 0.005, dur, 'triangle', 0, 0.06, AC.destination); } catch (e) {}
+    try { audio(); blip(freq, AC.currentTime + 0.005, dur, 'triangle', 0, 0.06, fxOut()); } catch (e) {}
   }
   /* ---------- music: five original chiptune songs, one per mode, played live ----------
      All songs share one tempo, the key of C major and one bar grid, so they can change on the beat.
@@ -1890,6 +1993,8 @@
     setTimeout(function () { if (G.state === 'over') showOverlay('over'); }, 450);
   }
 
+  var pauseBtn = document.getElementById('pause');
+  if (pauseBtn) pauseBtn.addEventListener('click', function () { togglePause(); });
   function togglePause() {
     if (G.state === 'play') { G.state = 'pause'; G.held = {}; Music.stop(); showOverlay('pause'); }
     else if (G.state === 'pause') { G.state = 'play'; hideOverlay(); last = performance.now(); Music.start(); }
@@ -1929,7 +2034,7 @@
         '<li><b>Falling blocks.</b> Leftover bricks drop as junk rows.</li>' +
         '<li><b>Mine sweeper.</b> Your stack becomes safe tiles. Follow the warm glow to the hidden star.</li>' +
         '<li><b>Shooter.</b> Your flags become armored drones.</li>' +
-        '</ol><p>Chain points for a combo up to ×4. Grab the star fast for a star rush bonus. Look out for power-ups. Each loop gives +1 life and a surprise twist.</p></details>' +
+        '</ol><p>Chain points for a combo up to ×4. Grab the star fast for a star rush bonus. Look out for power-ups and 1UPs. Each game levels up every time it comes back, and each loop brings a short surprise twist.</p></details>' +
         '<div class="btns"><button class="btn" type="button" data-act="play">Play</button>' +
         '<button class="btn ghost" type="button" data-act="comfort">Comfort mode</button></div>' +
         '<p class="note">Comfort mode: you can’t lose, but scores don’t count.</p>' +
@@ -2269,6 +2374,7 @@
     if (G.twist && G.state !== 'title') goal = TWISTS[G.twist].name.toUpperCase() + ' TWIST · ' + goal;
     setText(el.goal, goal);
     document.body.classList.toggle('playing', G.state === 'play' || G.state === 'morph');
+    if (pauseBtn) pauseBtn.hidden = G.state !== 'play';
   }
 
   /* ---------- draw ---------- */

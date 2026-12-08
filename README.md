@@ -3,7 +3,8 @@
 One game that keeps changing shape. Grab the star and the board morphs into a
 surprise next game: snake, brick breaker, falling blocks, mine sweeper or a
 shooter. What you leave behind flies across the board and becomes the new
-pieces. Play all five to finish a loop; each loop gets a little faster.
+pieces. Play all five to finish a loop; each loop gets a little faster, and each
+game levels up (II, III, IV) every time it comes back in the same run.
 
 **Type:** website, plain HTML/CSS/JS (no build step).
 
@@ -17,31 +18,37 @@ Open `site/index.html` in a browser. No server needed.
 
 | | Keyboard | Touch |
 | --- | --- | --- |
-| Snake | Arrows / WASD | Swipe, or the arrow buttons |
+| Snake | Arrows / WASD | Swipe anywhere, or tap where to turn |
 | Brick breaker | Left / Right, Space to launch | Drag the paddle, tap to launch |
 | Falling blocks | Left / Right, Up to rotate, Down to drop faster, Space to drop | Drag sideways, tap to rotate, flick down to drop |
-| Mine sweeper | Click to open, right-click to flag (or arrows + Space / F) | Tap to open, long-press to flag, or the Flag button |
+| Mine sweeper | Click to open, right-click to flag (or arrows + Space / F), H for a hint | Tap to open, long-press to flag, or the Flag and Hint buttons |
+| Shooter | Left / Right (it fires by itself) | Drag the ship |
 
-P or Esc pauses.
+Pause with the ❚❚ button, or P / Esc.
 
 ## Extras
 
-- **Combo:** chain points quickly for up to x4. Finishing a mode fast gives a speed bonus.
-  Each full loop gives +1 life (up to 5).
+- **Star rush:** grab the star fast for a bonus that shrinks over time. In Mine sweeper it's a fuse.
+- **Combo:** chain points quickly for up to ×4.
+- **Power-ups:** golden snack (slow motion), multiball, bomb piece, radar, spread shot.
+- **1UPs:** an extra life turns up now and then, more often the fewer lives you have (up to 4).
+  Grab it before it gets away.
+- **Twists:** each new loop brings a 15-second surprise: Mirror, Turbo or Golden (double points).
 - **Comfort mode:** you can't lose, but the score doesn't count for Best or the high scores.
+- **Music and sound:** made live in the browser (no audio files). Each game has its own tune, and
+  the music morphs with the board. The header button cycles Music, Sound and Muted.
 - **Online high scores:** a Google Sheet plus a small Apps Script (`server/leaderboard.gs`).
   Setup: `docs/leaderboard-setup.md`. Hateful, bullying and rude nicknames are refused
   by both the game and the script.
 - **Privacy:** `site/privacy.html` explains what is collected (only a submitted nickname,
   score, loop and time). Linked in the footer and next to the nickname box.
-- **Phones:** made for portrait phones; touch controls appear on touch screens, and a
-  sideways phone pauses the game with a "turn upright" notice.
+- **Phones:** made for portrait phones. No zooming while playing; Android goes full screen on
+  Play, and on iPhone, Share > Add to Home Screen plays it full screen.
 
 ## Publish
 
-The `site/` folder is the whole game. Publish it with GitHub Pages
-(Settings > Pages, deploy from a GitHub Actions workflow or from the branch
-with `site/` as the source).
+The `site/` folder is the whole game. It publishes to GitHub Pages through the workflow in
+`.github/workflows/pages.yml` on every push to `main`.
 
 ## License
 
