@@ -1,11 +1,11 @@
-/* Starshift: one board, five shapes. Copyright (c) 2026 spreck79, MIT License. */
+/* Starshift: one board, six shapes. Copyright (c) 2026 spreck79, MIT License. */
 (function () {
   'use strict';
 
   var COLS = 10, ROWS = 16;
   var MORPH_MS = 1100;
-  var ORDER = ['snake', 'bricks', 'blocks', 'mines', 'shooter'];
-  var NAMES = { snake: 'Snake', bricks: 'Brick breaker', blocks: 'Falling blocks', mines: 'Mine sweeper', shooter: 'Shooter' };
+  var ORDER = ['snake', 'bricks', 'blocks', 'mines', 'shooter', 'runner'];
+  var NAMES = { snake: 'Snake', bricks: 'Brick breaker', blocks: 'Falling blocks', mines: 'Mine sweeper', shooter: 'Shooter', runner: 'Runner' };
   var BEST_KEY = 'starshift-best', NAME_KEY = 'starshift-name', SOUND_KEY = 'starshift-sound';
   var LB_URL = (window.MORPH_CONFIG && window.MORPH_CONFIG.leaderboardUrl) || '';
 
@@ -77,6 +77,8 @@
     G.twistT -= dt;
     if (G.twistT <= 0) { toast(TWISTS[G.twist].name + ' twist is over'); G.twist = null; }
   }
+  /* how fast things run: the loop number, or in free play a step up with every star */
+  function pace() { return G.free ? (G.freeStars || 0) * 0.7 : G.loop; }
   function slower() { return G.twist === 'turbo' ? 0.8 : 1; }   /* multiply step times */
   function faster() { return G.twist === 'turbo' ? 1.2 : 1; }   /* multiply speeds */
   function mirrorKey(k) {
@@ -111,7 +113,7 @@
     if (!n) return;
     if (G.twist === 'golden') n *= 2;
     G.score += n;
-    if (!G.comfort && G.score > G.best) { G.best = G.score; store(BEST_KEY, String(G.best)); }
+    if (!G.comfort && !G.free && G.score > G.best) { G.best = G.score; store(BEST_KEY, String(G.best)); }
     if (x !== undefined && n >= 10) popText('+' + n, x, y, n >= 200 ? 'primary' : 'ink');
   }
   /* points from playing: builds the combo (x1 to x4), which fades after 2.5 seconds */
@@ -306,14 +308,15 @@
     if (!soundOn) return;
     try { audio(); blip(freq, AC.currentTime + 0.005, dur, 'triangle', 0, 0.06, fxOut()); } catch (e) {}
   }
-  /* ---------- music: five original chiptune songs, one per mode, played live ----------
+  /* ---------- music: six original chiptune songs, one per mode, played live ----------
      All songs share one tempo, the key of C major and one bar grid, so they can change on the beat.
      Lead notes are "step:note:length" in 16th notes (# = sharp, so A#5 is B flat).
      Snake     16 bars  C Am F G | C Am F-G C | F G Em Am | Dm Em F G7   bouncy, shuffled
      Bricks     8 bars  C G Am F | C G F-G C                             punchy, staccato hits
      Blocks     8 bars  Am F C G | Am F Dm Em                            driving 8th-note runs
      Mines      8 bars  F C Dm G | F Em Dm G                             calm, long notes, music box
-     Shooter    8 bars  C G Am F-G | C Bb Ab-Bb C                        heroic fanfare, gallop bass */
+     Shooter    8 bars  C G Am F-G | C Bb Ab-Bb C                        heroic fanfare, gallop bass
+     Runner     8 bars  C Dm Em F | Am Dm F-G C                          on the road: buzzy octave bass, syncopated hook */
   var HOOK1 = '0:G5:2 2:E5:1 3:G5:3 6:C6:2 8:A5:3 11:G5:5';
   var HOOK2 = '0:E5:2 2:C5:1 3:E5:3 6:A5:2 8:G5:3 11:E5:5';
   var CHORDS = { C: [60, 64, 67], Am: [57, 60, 64], F: [57, 60, 65], G: [55, 59, 62], Dm: [57, 62, 65], Em: [55, 59, 64],
@@ -327,7 +330,8 @@
     punch:  { 0: 0, 3: 0, 6: 12, 8: 0, 11: 7, 14: 12 },
     drive:  { 0: 0, 2: 12, 4: 0, 6: 12, 8: 0, 10: 12, 12: 0, 14: 12 },
     calm:   { 0: 0, 8: 7 },
-    gallop: { 0: 0, 3: 0, 4: 12, 8: 0, 11: 0, 12: 7, 14: 12 }
+    gallop: { 0: 0, 3: 0, 4: 12, 8: 0, 11: 0, 12: 7, 14: 12 },
+    road:   { 0: 0, 2: 12, 4: 0, 6: 12, 8: 0, 10: 12, 12: 7, 14: 12 }
   };
   var ALL16 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
   var EIGHTHS = [0, 2, 4, 6, 8, 10, 12, 14];
@@ -416,6 +420,23 @@
       leadType: 'square', lead2: 'pulse25', leadVol: 0.018, arp: 2, arpType: 'pulse12', arpVol: 0.009,
       bass: BASS.gallop, bassType: 'pulse25', bassVol: 0.034, bassLen: 1.3,
       kick: [0, 6, 8, 14], snare: [4, 12], snareVol: 0.05, hat: [2, 6, 10, 14], hatVol: 0.018
+    },
+    /* the hook climbs the scale chord by chord (C, Dm, Em, F), like miles going by */
+    runner: {
+      chords: [['C'], ['Dm'], ['Em'], ['F'], ['Am'], ['Dm'], ['F', 'G'], ['C']],
+      lead: [
+        '0:G5:1 1:C6:2 3:C6:1 4:D6:2 6:C6:2 8:G5:3 11:E5:1 12:G5:4',
+        '0:A5:1 1:D6:2 3:D6:1 4:C6:2 6:A5:2 8:F5:3 11:A5:1 12:D6:4',
+        '0:B5:2 2:G5:2 4:E5:2 6:G5:1 7:B5:1 8:G5:2 10:A5:2 12:B5:2 14:C6:2',
+        '0:C6:3 3:A5:1 4:C6:2 6:D6:2 8:C6:4 12:A5:2 14:G5:2',
+        '0:E5:1 1:A5:2 3:A5:1 4:B5:2 6:A5:2 8:E5:3 11:C5:1 12:E5:4',
+        '0:F5:1 1:A5:2 3:A5:1 4:C6:2 6:A5:2 8:D6:3 11:C6:1 12:A5:4',
+        '0:A5:2 2:C6:2 4:A5:2 6:F5:2 8:G5:2 10:B5:2 12:D6:2 14:B5:1 15:D6:1',
+        '0:E6:3 3:D6:1 4:C6:2 6:G5:2 8:C6:4 12:G5:1 14:G5:2'],
+      groove: [0, 0.04, 0, 0.04],
+      leadType: 'pulse12', lead2: 'pulse25', leadVol: 0.022, arp: 4, arpType: 'pulse12', arpVol: 0.009,
+      bass: BASS.road, bassType: 'pulse25', bassVol: 0.031, bassLen: 1.5,
+      kick: [0, 7, 8], snare: [4, 12], snareVol: 0.045, hat: [2, 6, 10, 13, 14], hatVol: 0.017
     }
   };
   /* lead lookup tables per song, built once from the strings above */
@@ -487,7 +508,7 @@
     },
     /* one shared tempo for every song, a little faster each loop, capped so it never gets frantic */
     bpm: function () {
-      return BASE_BPM + Math.min(BPM_CAP, Math.max(0, G.loop || 0) * BPM_PER_LOOP);
+      return BASE_BPM + Math.min(BPM_CAP, Math.max(0, pace() || 0) * BPM_PER_LOOP);
     },
     /* the mode changed: plan a transition that lands on a downbeat close to the end of the morph */
     begin: function (want, now, six) {
@@ -812,7 +833,7 @@
     },
     /* ms per step: eases in over the first 7 s of the mode, speeds up gently each loop, turbo is milder here */
     interval: function (m) {
-      var base = Math.max(105, 150 - G.loop * 8);
+      var base = Math.max(105, 150 - pace() * 8);
       var easeIn = 1 + 0.5 * Math.max(0, 1 - G.modeT / 7000);
       var turbo = G.twist === 'turbo' ? 0.88 : 1;
       return base * easeIn * turbo * (m && m.slowT > 0 ? 1.7 : 1);
@@ -930,7 +951,7 @@
   var Bricks = {
     init: function (carry) {
       var main = { x: 0, y: 0, vx: 0, vy: 0, stuck: true, trail: [] };
-      var m = { grid: [], paddle: { x: COLS / 2, w: Math.max(1.8, 2.6 - 0.2 * G.loop), sq: 0 },
+      var m = { grid: [], paddle: { x: COLS / 2, w: Math.max(1.8, 2.6 - 0.2 * pace()), sq: 0 },
         ball: main, balls: [main], spd: 1, ghosts: [],
         capsule: null, pcap: null, power: null, launchT: 0, star: null, left: 0, total: 0, g: null };
       for (var r = 0; r < ROWS; r++) { m.grid.push([]); for (var c = 0; c < COLS; c++) m.grid[r].push(0); }
@@ -959,7 +980,7 @@
       var pool = back.length ? back : list;
       return pool[rnd(pool.length)];
     },
-    speed: function (m) { return (9 + G.loop * 1.0) * (m ? m.spd : 1) * faster(); },
+    speed: function (m) { return Math.min(16, 9 + pace() * 1.0) * (m ? m.spd : 1) * faster(); },
     launch: function (m) {
       var S = Bricks.speed(m), a = (Math.random() - 0.5) * 0.8, b = m.ball;
       b.vx = S * Math.sin(a); b.vy = -S * Math.cos(a); b.stuck = false; sfx('bonk');
@@ -1271,7 +1292,7 @@
       }
       Blocks.spawn(m);
     },
-    interval: function (m) { return G.held.down && !m.softLock ? 45 : Math.max(160, 650 - G.loop * 55) * slower(); },
+    interval: function (m) { return G.held.down && !m.softLock ? 45 : Math.max(160, 650 - pace() * 55) * slower(); },
     update: function (m, dt) {
       if (!m.piece) return;
       if (Blocks.landed(m)) {
@@ -1297,9 +1318,19 @@
       Blocks.lock(m);
     },
     /* losing a life clears only the top of the stack; the rest stays to carry on */
+    /* stuck at the top: the bottom half of the stack explodes and the rest drops down */
     lifeLost: function (m) {
-      m.grid.splice(0, 6);
+      var used = [];
+      m.grid.forEach(function (row, r) { if (row.some(Boolean)) used.push(r); });
+      var blast = Math.max(6, Math.ceil(used.length / 2));
+      var gone = m.grid.slice(ROWS - blast);
+      gone.forEach(function (row, i) {
+        row.forEach(function (x, c) { if (x && (c + i) % 2 === 0) burst(c + 0.5, ROWS - blast + i + 0.5, x.col === 'junk' ? 'ink-muted' : x.col, 3); });
+      });
+      m.grid.splice(ROWS - blast, blast);
       while (m.grid.length < ROWS) m.grid.unshift(Blocks.emptyRow());
+      ring(COLS / 2, ROWS - blast / 2, 'primary', 4); shakeBig(10);
+      setTimeout(function () { if (G.mode === 'blocks' && G.state === 'play') { bigText('BOOM!', 'primary'); sfx('boom'); } }, 250);
       var starLeft = m.grid.some(function (row) { return row.some(function (x) { return x && x.star; }); });
       if (!starLeft) { m.starGiven = false; m.starPending = m.lines >= 2; }
       m.acc = -400;
@@ -1403,7 +1434,7 @@
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) if (!safe[c + ',' + r]) cand.push({ c: c, r: r });
       shuffle(cand);
       /* mine count follows the number of covered tiles, so a big stack isn't a guessing game */
-      var density = Math.min(0.22, 0.13 + 0.012 * G.loop);
+      var density = Math.min(0.22, 0.13 + 0.012 * pace());
       m.mines = clamp(Math.round(cand.length * density), 6, Math.max(0, cand.length - 12));
       for (var i = 0; i < m.mines; i++) m.cells[cand[i].r][cand[i].c].mine = true;
       m.safe = COLS * ROWS - m.mines;
@@ -1415,7 +1446,7 @@
       var rad = [];
       Mines.each(m, function (x, c, r) { if (!x.open && !x.mine && !same(m.star, { c: c, r: r }) && Mines.starDist(m, c, r) >= 4) rad.push({ c: c, r: r }); });
       if (rad.length) m.radar = rad[rnd(rad.length)];
-      startRush(45, true);
+      startRush(Math.max(25, 45 - pace() * 3), true);
       return m;
     },
     placeStar: function (m) {
@@ -1709,7 +1740,7 @@
     },
     /* where a drone is drawn right now (the whole formation drifts and creeps down) */
     pos: function (m, d) { return { x: d.c + m.fx + 0.1, y: d.r + m.drop + 0.15 }; },
-    speed: function () { return (0.9 + G.loop * 0.15) * faster(); },
+    speed: function () { return Math.min(2.6, 0.9 + pace() * 0.15) * faster(); },
     update: function (m, dtms) {
       var dt = dtms / 1000, s = m.ship;
       var mv = (G.held.right ? 1 : 0) - (G.held.left ? 1 : 0);
@@ -1745,11 +1776,11 @@
       /* drones fire back */
       m.enemyT -= dtms * faster();
       if (m.enemyT <= 0 && m.drones.length) {
-        m.enemyT = Math.max(450, 1300 - G.loop * 120) * (0.7 + Math.random() * 0.6);
+        m.enemyT = Math.max(450, 1300 - pace() * 120) * (0.7 + Math.random() * 0.6);
         var shooter = m.drones[rnd(m.drones.length)], sp = Shooter.pos(m, shooter);
         m.bombs.push({ x: sp.x + 0.4, y: sp.y + 0.8 });
       }
-      m.bombs.forEach(function (b) { b.y += (6 + G.loop * 0.5) * dt; });
+      m.bombs.forEach(function (b) { b.y += Math.min(11, 6 + pace() * 0.5) * dt; });
       m.bombs = m.bombs.filter(function (b) { return b.y < ROWS + 0.5; });
 
       /* your shots hit drones */
@@ -1880,7 +1911,204 @@
     }
   };
 
-  var MODES = { snake: Snake, bricks: Bricks, blocks: Blocks, mines: Mines, shooter: Shooter };
+  /* =====================================================================
+     RUNNER
+     Five lanes, two cells wide. The track scrolls toward you: walls fill a lane
+     (switch lanes to dodge), hurdles are low (jump them). Snacks give points;
+     after a set distance the star appears ahead.
+     ===================================================================== */
+  var LANES = 5, RUN_Y = 13, JUMP_MS = 780;
+  function laneX(l) { return l * 2 + 1; }   /* centre of a lane in cells */
+  var Runner = {
+    init: function (carry) {
+      var m = { lane: 2, x: laneX(2), jumpT: 0, obs: [], snacks: [], pickups: [], dist: 0, next: 4,
+        star: null, starShown: false, shieldT: 0, invuln: 0, spawned: 0, g: null, landed: [], oneup: null };
+      /* leftover pieces become walls at the start of the track, but every row keeps a way through */
+      var rows = {};
+      carry.forEach(function (p) {
+        var y = Math.floor(p.r / 2) - 2;   /* rows -2 .. 5, the top of the board */
+        if (y > 6) return;
+        (rows[y] = rows[y] || {})[clamp(Math.floor(p.c / 2), 0, LANES - 1)] = true;
+      });
+      Object.keys(rows).forEach(function (y) {
+        var lanes = Object.keys(rows[y]).map(Number);
+        if (lanes.length >= LANES) lanes.splice(rnd(lanes.length), 1);
+        lanes.forEach(function (l) {
+          m.obs.push({ lane: l, y: +y, kind: 'wall' });
+          if (+y >= 0) m.landed.push({ c: l * 2, r: +y, col: 'ink-muted' }, { c: l * 2 + 1, r: +y, col: 'ink-muted' });
+        });
+      });
+      m.next = -3;
+      return m;
+    },
+    need: function () { return 65 + Math.min(G.loop, 4) * 10; },   /* rows to run before the star shows */
+    /* rows per second: eases in over 5 s, rises a little each loop */
+    speed: function () {
+      var base = Math.min(9.5, 5.2 + pace() * 0.6);
+      return base * (0.6 + 0.4 * Math.min(1, G.modeT / 5000)) * faster();
+    },
+    /* a new row of trouble at the top: walls with at least one open lane, or a hurdle row to jump */
+    spawnRow: function (m, y) {
+      m.spawned++;
+      var r = Math.random(), lanes = [0, 1, 2, 3, 4];
+      if (m.spawned > 3 && r < 0.15) {
+        var gap = G.loop >= 2 ? -1 : rnd(LANES);
+        lanes.forEach(function (l) { if (l !== gap) m.obs.push({ lane: l, y: y, kind: 'low' }); });
+      } else {
+        shuffle(lanes);
+        var walls = Math.min(3, 1 + rnd(2) + (G.loop >= 1 ? 1 : 0));   /* always at least 2 open lanes */
+        lanes.slice(0, walls).forEach(function (l) { m.obs.push({ lane: l, y: y, kind: Math.random() < 0.1 ? 'low' : 'wall' }); });
+        var open = lanes.slice(walls);
+        if (Math.random() < 0.6) m.snacks.push({ lane: open[rnd(open.length)], y: y - 1.5 });
+      }
+      /* power-up now and then: a shield that smashes through anything */
+      if (m.spawned > 5 && !m.pickups.length && m.shieldT <= 0 && Math.random() < 0.07) m.pickups.push({ lane: rnd(LANES), y: y - 2.5 });
+    },
+    update: function (m, dtms) {
+      var dt = dtms / 1000, v = Runner.speed() * dt;
+      m.x += (laneX(m.lane) - m.x) * Math.min(1, dt * 26);
+      if (m.jumpT > 0) { m.jumpT -= dtms; if (m.jumpT <= 0) { sfx('drop'); burst(m.x, RUN_Y + 0.9, 'ink-muted', 3); } }
+      if (m.shieldT > 0) { m.shieldT -= dtms; if (m.shieldT <= 0) toast('Shield is over'); }
+      if (m.invuln > 0) m.invuln -= dtms;
+      m.dist += v;
+      if (!m.starShown && m.dist >= Runner.need()) {
+        m.starShown = true; m.star = { lane: rnd(LANES), y: -1 };
+        m.obs = m.obs.filter(function (o) { return o.y > 2 || o.lane !== m.star.lane; });
+        startRush(15); toast('A star is coming! Star rush!'); sfx('star');
+      }
+      /* scroll everything down */
+      [m.obs, m.snacks, m.pickups].forEach(function (list) { list.forEach(function (o) { o.y += v; }); });
+      if (m.star) m.star.y += v;
+      if (m.oneup) m.oneup.r += v;
+      m.next += v;
+      if (m.next >= -1 && !m.star) { Runner.spawnRow(m, m.next - 1); m.next -= 6.5 + Math.random() * 2;   /* rows between obstacles: plenty of room to react */ }
+      m.obs = m.obs.filter(function (o) { return o.y < ROWS + 1; });
+      m.snacks = m.snacks.filter(function (o) { return o.y < ROWS + 1; });
+      m.pickups = m.pickups.filter(function (o) { return o.y < ROWS + 1; });
+
+      if (!G.jumpTaught && m.obs.some(function (o) { return o.kind === 'low' && o.y > RUN_Y - 5 && o.y < RUN_Y - 3; })) {
+        G.jumpTaught = true; bigText(coarse ? 'TAP TO JUMP!' : 'SPACE TO JUMP!', 'primary');
+      }
+      var lane = clamp(Math.round((m.x - 1) / 2), 0, LANES - 1), air = m.jumpT > 0;
+      var hits = function (o) { return o.lane === lane && o.y + 1 > RUN_Y + 0.3 && o.y < RUN_Y + 0.7; };
+      /* snacks, shield, 1UP and star */
+      for (var i = m.snacks.length - 1; i >= 0; i--) if (hits(m.snacks[i])) {
+        m.snacks.splice(i, 1); gain(10, m.x, RUN_Y); sfx('eat'); burst(m.x, RUN_Y, 'secondary', 5); ring(m.x, RUN_Y + 0.5, 'secondary', 0.8);
+      }
+      for (var k = m.pickups.length - 1; k >= 0; k--) if (hits(m.pickups[k])) {
+        m.pickups.splice(k, 1); m.shieldT = 6000; toast('Shield! Smash through anything'); bigText('SHIELD!', 'accent');
+        sfx('powerup'); ring(m.x, RUN_Y + 0.5, 'accent', 2.2);
+      }
+      if (m.oneup) {
+        var ou = m.oneup;
+        if (Math.abs(ou.c - m.x) < 1 && ou.r + 0.5 > RUN_Y && ou.r - 0.5 < RUN_Y + 1) { collectOneUp(m.x, RUN_Y); }
+        else if (ou.r > ROWS + 0.5) missOneUp();
+      }
+      if (m.star && hits(m.star)) { gain(50, m.x, RUN_Y); burst(m.x, RUN_Y, 'secondary', 14); morph(); return; }
+      if (m.star && m.star.y > ROWS + 0.5) { m.star = { lane: rnd(LANES), y: -1 }; toast('Missed it! Here comes another star'); }
+      /* walls and hurdles */
+      for (var j = m.obs.length - 1; j >= 0; j--) {
+        var o = m.obs[j];
+        if (!hits(o) || (o.kind === 'low' && air)) continue;
+        if (m.shieldT > 0) {
+          m.obs.splice(j, 1); gain(15, laneX(o.lane), o.y + 0.5); sfx('boom'); shakeBig(5);
+          burst(laneX(o.lane), o.y + 0.5, 'ink-muted', 8); ring(laneX(o.lane), o.y + 0.5, 'accent', 1.2);
+          continue;
+        }
+        if (m.invuln > 0) continue;
+        loseLife(o.kind === 'low' ? (coarse ? 'Tripped! Tap or swipe up to jump the striped hurdles.' : 'Tripped! Space or ↑ jumps the striped hurdles.') : 'Crashed!');
+        return;
+      }
+    },
+    lifeLost: function (m) {
+      m.obs = m.obs.filter(function (o) { return o.y < RUN_Y - 5; });
+      m.invuln = 1500; m.jumpT = 0;
+    },
+    jump: function (m) { if (m.jumpT <= 0) { m.jumpT = JUMP_MS; sfx('bonk'); } },
+    shift: function (m, d) { var to = clamp(m.lane + d, 0, LANES - 1); if (to !== m.lane) { m.lane = to; } },
+    key: function (m, k) {
+      if (k === 'left') Runner.shift(m, -1);
+      else if (k === 'right') Runner.shift(m, 1);
+      else if (k === 'up' || k === 'action') Runner.jump(m);
+    },
+    /* touch: swipe left/right anywhere on the board to change lane; tap or swipe up to jump */
+    down: function (m, p) { m.g = { x: p.x, y: p.y, t: Date.now(), moved: false }; },
+    move: function (m, p) {
+      var g = m.g; if (!g) return;
+      var dx = p.x - g.x, dy = p.y - g.y;
+      if (Math.abs(dx) >= 1.1 && Math.abs(dx) > Math.abs(dy)) {
+        Runner.shift(m, (dx > 0 ? 1 : -1) * (G.twist === 'mirror' ? -1 : 1));
+        g.x = p.x; g.y = p.y; g.moved = true;
+      } else if (dy <= -1.1 && Math.abs(dy) > Math.abs(dx)) { Runner.jump(m); g.x = p.x; g.y = p.y; g.moved = true; }
+    },
+    up: function (m) { var g = m.g; m.g = null; if (g && !g.moved && Date.now() - g.t < 300) Runner.jump(m); },
+    /* walls still on the board become the next game's pieces */
+    carryOut: function (m) {
+      var out = [];
+      m.obs.forEach(function (o) {
+        var r = Math.round(o.y); if (r < 0 || r >= ROWS) return;
+        out.push({ c: o.lane * 2, r: r, col: 'ink-muted' }, { c: o.lane * 2 + 1, r: r, col: 'ink-muted' });
+      });
+      return out;
+    },
+    focus: function (m) { return { x: m.x, y: RUN_Y }; },
+    progress: function (m) { return m.star ? 1 : Math.min(1, m.dist / Runner.need()); },
+    goal: function (m) {
+      if (m.star) return 'Grab the star!';
+      return (coarse ? 'Swipe to change lane, tap to jump. ' : '← → change lane, ↑ or Space jump. ') +
+        'Run ' + Math.min(Math.floor(m.dist), Runner.need()) + ' of ' + Runner.need() + ', then a star appears';
+    },
+    draw: function (m, t) {
+      var W = COLS * cell;
+      /* lane lines rushing past, so it feels fast */
+      ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.setLineDash([cell * 0.6, cell * 0.9]);
+      ctx.lineDashOffset = -(m.dist * cell) % (cell * 1.5);
+      for (var l = 1; l < LANES; l++) { ctx.beginPath(); ctx.moveTo(l * 2 * cell, 0); ctx.lineTo(l * 2 * cell, ROWS * cell); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.lineDashOffset = 0;
+      m.snacks.forEach(function (s) { box(s.lane * 2 + 0.5, s.y, C.secondary, cell * 0.22); });
+      m.pickups.forEach(function (p) {
+        var x = laneX(p.lane);
+        ctx.fillStyle = C.accent; rr((x - 0.4) * cell, (p.y + 0.1) * cell, cell * 0.8, cell * 0.8, 2); ctx.fill();
+        ctx.strokeStyle = C.surface; ctx.lineWidth = Math.max(2, cell * 0.09);
+        ctx.beginPath(); ctx.arc(x * cell, (p.y + 0.5) * cell, cell * 0.24, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      });
+      m.obs.forEach(function (o) {
+        var x0 = o.lane * 2 * cell;
+        if (o.kind === 'low') {
+          var by = (o.y + 0.4) * cell, bh = cell * 0.42, bw = cell * 2 - 6;
+          ctx.fillStyle = C.secondary; ctx.fillRect(x0 + 3, by, bw, bh);
+          ctx.save(); ctx.beginPath(); ctx.rect(x0 + 3, by, bw, bh); ctx.clip();
+          ctx.fillStyle = '#2e2620';
+          for (var sx = -bh; sx < bw; sx += bh * 1.4) {
+            ctx.beginPath(); ctx.moveTo(x0 + 3 + sx, by + bh); ctx.lineTo(x0 + 3 + sx + bh * 0.7, by + bh);
+            ctx.lineTo(x0 + 3 + sx + bh * 1.4, by); ctx.lineTo(x0 + 3 + sx + bh * 0.7, by); ctx.closePath(); ctx.fill();
+          }
+          ctx.restore();
+          ctx.fillStyle = C.ink; ctx.fillRect(x0 + 5, by + bh, 3, cell * 0.25); ctx.fillRect(x0 + cell * 2 - 8, by + bh, 3, cell * 0.25);
+          /* little up-arrow above the bar: jump me */
+          ctx.fillStyle = C.secondary;
+          var ax = x0 + cell, ay = (o.y + 0.12) * cell;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + cell * 0.18, ay + cell * 0.2); ctx.lineTo(ax - cell * 0.18, ay + cell * 0.2); ctx.closePath(); ctx.fill();
+        } else {
+          tile(o.lane * 2, o.y, C.pop, 1); tile(o.lane * 2 + 1, o.y, C.pop, 1);
+        }
+      });
+      if (m.star) cellStar(m.star.lane * 2 + 0.5, m.star.y, t, C.secondary, C.ink);
+      if (m.oneup) drawOneUpAt(m.oneup.c, m.oneup.r, t, 0.9);
+      /* the runner: lifts and grows while jumping, with a shadow left on the ground */
+      var air = m.jumpT > 0 ? Math.sin((1 - m.jumpT / JUMP_MS) * Math.PI) : 0;
+      if (!(m.invuln > 0 && Math.floor(t / 100) % 2)) {
+        var sz = cell * (0.9 + 0.35 * air), cx = m.x * cell, cy = (RUN_Y + 0.5 - air * 0.9) * cell;
+        if (air) { ctx.globalAlpha = 0.25; ctx.fillStyle = C.ink; ctx.fillRect(cx - cell * 0.35, (RUN_Y + 0.75) * cell, cell * 0.7, cell * 0.18); ctx.globalAlpha = 1; }
+        if (m.shieldT > 0) { ctx.strokeStyle = C.accent; ctx.lineWidth = 3; rr(cx - sz * 0.7, cy - sz * 0.7, sz * 1.4, sz * 1.4, 4); ctx.stroke(); }
+        ctx.fillStyle = C.primary; rr(cx - sz / 2, cy - sz / 2, sz, sz, 2); ctx.fill();
+        ctx.fillStyle = C['on-primary'];
+        ctx.fillRect(cx - sz * 0.25, cy - sz * 0.2, sz * 0.14, sz * 0.14); ctx.fillRect(cx + sz * 0.11, cy - sz * 0.2, sz * 0.14, sz * 0.14);
+      }
+    }
+  };
+
+  var MODES = { snake: Snake, bricks: Bricks, blocks: Blocks, mines: Mines, shooter: Shooter, runner: Runner };
 
   /* ---------- flow ---------- */
   function startMode(mode) {
@@ -1891,17 +2119,42 @@
     G.rush = null;
     G.oneUp = null;
     G.visits[mode] = (G.visits[mode] || 0) + 1;
+    /* free play: rounds of the same game must never pile up and trap you.
+       Snake keeps half its length; the tail half bursts into snacks. Falling blocks: the bottom half of the stack explodes.
+       Mine sweeper starts over. */
+    var keepGrow = 0, blasted = [];
+    if (G.free && mode === 'mines') G.carry = [];
+    if (G.free && mode === 'snake') {
+      var body = G.carry || [], half = Math.floor(body.length / 2);
+      keepGrow = Math.max(0, Math.min(half, 8) - 3);   /* keep half the snake, at most 8 long */
+      G.carry = body.slice(body.length - Math.min(half, 6));   /* tail becomes up to 6 snacks */
+    }
+    if (G.free && mode === 'blocks' && G.carry && G.carry.length) {
+      var rows = G.carry.map(function (p) { return p.r; }).sort(function (a, b) { return a - b; });
+      var cut = rows[Math.floor(rows.length / 2)];
+      blasted = G.carry.filter(function (p) { return p.r >= cut; });
+      G.carry = G.carry.filter(function (p) { return p.r < cut; });
+    }
     G.m = MODES[mode].init(G.carry || []);
+    if (keepGrow) G.m.grow = keepGrow;
+    if (blasted.length) setTimeout(function () {
+      if (G.mode !== 'blocks' || G.state !== 'play') return;
+      blasted.forEach(function (p, i) { if (i % 2 === 0) burst(p.c + 0.5, p.r + 0.5, p.col || 'ink-muted', 3); });
+      ring(COLS / 2, ROWS - 2, 'primary', 4); shakeBig(10); G.flash = 0.6; G.flashCol = 'primary';
+      bigText('BOOM!', 'primary'); sfx('boom');
+    }, MORPH_MS);
     G.carry = [];
     renderPad();
   }
 
-  function newGame(comfort) {
+  function newGame(comfort, free) {
     G.comfort = !!comfort;
+    G.free = free && MODES[free] ? free : null;
+    G.freeStars = 0;
     G.score = 0; G.lives = 3; G.loop = 0; G.carry = []; G.lostThisLoop = false;
-    G.combo = 1; G.comboN = 0; G.comboT = 0; G.lastMsg = ''; G.twist = null; G.lastTwist = null; G.twistT = 0; G.mfx = null; G.visits = {};
+    G.combo = 1; G.comboN = 0; G.comboT = 0; G.lastMsg = ''; G.twist = null; G.lastTwist = null; G.twistT = 0; G.mfx = null; G.visits = {}; G.jumpTaught = false;
     FX.length = 0;
-    var first = ORDER[rnd(ORDER.length)];
+    var first = G.free || ORDER[rnd(ORDER.length)];
     G.visited = [first];
     startMode(first);
     G.state = 'play';
@@ -1920,10 +2173,11 @@
     if (rush > 0) { addScore(rush); toast('Star rush +' + rush); }
     G.rush = null;
 
-    /* the next game is random; a loop is done once all five have been played */
+    /* the next game is random; a loop is done once all six have been played */
     var next, pool;
     G.newLoop = false;
-    if (G.visited.length >= ORDER.length) {
+    if (G.free) G.freeStars++;
+    if (G.free ? G.freeStars % 3 === 0 : G.visited.length >= ORDER.length) {
       G.loop++;
       var clean = !G.lostThisLoop;
       if (!G.comfort) {
@@ -1934,8 +2188,10 @@
       pickTwist();
       G.newLoop = true;
       pool = ORDER.filter(function (k) { return k !== G.mode; });
-      next = pool[rnd(pool.length)];
+      next = G.free || pool[rnd(pool.length)];
       G.visited = [next];
+    } else if (G.free) {
+      next = G.free;
     } else {
       pool = ORDER.filter(function (k) { return G.visited.indexOf(k) < 0; });
       next = pool[rnd(pool.length)];
@@ -1987,7 +2243,7 @@
   function gameOver() {
     G.state = 'over';
     sfx('gameover');
-    if (!G.comfort && G.score > 0 && G.score >= G.best) setTimeout(function () { sfx('newbest'); }, 900);
+    if (!G.comfort && !G.free && G.score > 0 && G.score >= G.best) setTimeout(function () { sfx('newbest'); }, 900);
     Music.stop();
     G.overAt = performance.now();
     setTimeout(function () { if (G.state === 'over') showOverlay('over'); }, 450);
@@ -2026,7 +2282,7 @@
   function showOverlay(kind) {
     var h = '';
     if (kind === 'title') {
-      h = '<h2>One game. Five shapes.</h2>' +
+      h = '<h2>One game. Six shapes.</h2>' +
         '<p>Every ★ morphs the board into a surprise next game. What you leave behind turns into the new pieces.</p>' +
         '<details class="how"><summary>How it works</summary><ol class="steps">' +
         '<li><b>Snake.</b> Eat snacks, then grab the star.</li>' +
@@ -2034,10 +2290,12 @@
         '<li><b>Falling blocks.</b> Leftover bricks drop as junk rows.</li>' +
         '<li><b>Mine sweeper.</b> Your stack becomes safe tiles. Follow the warm glow to the hidden star.</li>' +
         '<li><b>Shooter.</b> Your flags become armored drones.</li>' +
+        '<li><b>Runner.</b> Leftovers become walls on the track.</li>' +
         '</ol><p>Chain points for a combo up to ×4. Grab the star fast for a star rush bonus. Look out for power-ups and 1UPs. Each game levels up every time it comes back, and each loop brings a short surprise twist.</p></details>' +
         '<div class="btns"><button class="btn" type="button" data-act="play">Play</button>' +
-        '<button class="btn ghost" type="button" data-act="comfort">Comfort mode</button></div>' +
-        '<p class="note">Comfort mode: you can’t lose, but scores don’t count.</p>' +
+        '<button class="btn ghost" type="button" data-act="comfort">Comfort mode</button>' +
+        '<button class="btn ghost" type="button" data-act="free">Free play</button></div>' +
+        '<p class="note">Comfort: you can’t lose. Free play: pick one game. Neither counts for scores.</p>' +
         (isIOS && !installed ? '<p class="note">On iPhone: tap Share, then Add to Home Screen, to play full screen.</p>' : '') +
         (LB_URL ? '<button class="btn ghost" type="button" data-act="scores">High scores</button>' : '');
     } else if (kind === 'pause') {
@@ -2046,8 +2304,8 @@
         (G.comfort ? '<button class="btn ghost" type="button" data-act="end">End run</button>' : '') +
         '<button class="btn ghost" type="button" data-act="menu">Menu</button></div>';
     } else if (kind === 'over') {
-      var newBest = !G.comfort && G.score > 0 && G.score >= G.best;
-      var canPost = LB_URL && !G.comfort && G.score > 0 && !DEBUG;   /* test mode never posts scores */
+      var newBest = !G.comfort && !G.free && G.score > 0 && G.score >= G.best;
+      var canPost = LB_URL && !G.comfort && !G.free && G.score > 0 && !DEBUG;   /* test mode never posts scores */
       h = '<h2>' + (G.comfort ? 'Nice run' : 'Game over') + '</h2>' +
         (G.lastMsg && !G.comfort ? '<p class="cause">' + esc(G.lastMsg) + '</p>' : '') +
         (newBest ? '<p class="badge">New best</p>' : '') +
@@ -2057,7 +2315,8 @@
         '<div><dt class="label">Reached</dt><dd>Loop ' + (G.loop + 1) + '</dd></div>' +
         '</dl>' +
         (G.comfort ? '<p class="note">Comfort runs don’t count for Best or the high scores.</p>' : '') +
-        (!G.comfort && !newBest && G.best > G.score ? '<p class="note">' + (G.best - G.score) + ' points from your best.</p>' : '') +
+        (G.free ? '<p class="note">Free play: ' + NAMES[G.free] + '. Free play scores don’t count for Best or the high scores.</p>' : '') +
+        (!G.comfort && !G.free && !newBest && G.best > G.score ? '<p class="note">' + (G.best - G.score) + ' points from your best.</p>' : '') +
         (canPost ? '<form class="namebox" id="lbForm" novalidate>' +
           '<label class="label" for="lbName">Nickname for the high scores</label>' +
           '<div class="row"><input id="lbName" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="3 to 12 letters">' +
@@ -2066,6 +2325,11 @@
           '<p class="msg" id="lbMsg" hidden></p></form><div id="lbBoard"></div>' : '') +
         '<div class="btns"><button class="btn' + (canPost ? ' ghost' : '') + '" type="button" data-act="again">Play again</button>' +
         '<button class="btn ghost" type="button" data-act="menu">Menu</button></div>';
+    } else if (kind === 'pick') {
+      h = '<h2>Free play</h2><p>Pick a game. Each star starts a new round of it, and it levels up as you go. Scores don’t count.</p>' +
+        '<button class="btn ghost comfort-toggle" type="button" data-act="pickcomfort" aria-pressed="' + (G.pickComfort ? 'true' : 'false') + '">' + (G.pickComfort ? '✓ ' : '') + 'Comfort: can’t lose</button>' +
+        '<div class="btns pick">' + ORDER.map(function (k) { return '<button class="btn ghost" type="button" data-act="pick" data-mode="' + k + '">' + NAMES[k] + '</button>'; }).join('') + '</div>' +
+        '<div class="btns"><button class="btn" type="button" data-act="menu">Back</button></div>';
     } else if (kind === 'scores') {
       h = '<h2>High scores</h2><div id="lbBoard"><p>Loading…</p></div>' +
         '<div class="btns"><button class="btn" type="button" data-act="menu">Back</button></div>';
@@ -2108,10 +2372,13 @@
   overlay.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || !b.getAttribute('data-act')) return;
     var act = b.getAttribute('data-act');
-    if (act === 'play' || act === 'comfort' || act === 'again') phoneFullscreen();
+    if (act === 'play' || act === 'comfort' || act === 'again' || act === 'pick') phoneFullscreen();
     if (act === 'play') newGame(false);
     else if (act === 'comfort') newGame(true);
-    else if (act === 'again') newGame(G.comfort);
+    else if (act === 'free') showOverlay('pick');
+    else if (act === 'pickcomfort') { G.pickComfort = !G.pickComfort; showOverlay('pick'); }
+    else if (act === 'pick') newGame(!!G.pickComfort, b.getAttribute('data-mode'));
+    else if (act === 'again') newGame(G.comfort, G.free);
     else if (act === 'resume') togglePause();
     else if (act === 'scores') showOverlay('scores');
     else if (act === 'end') { G.state = 'over'; Music.stop(); showOverlay('over'); }
@@ -2336,7 +2603,7 @@
     if (shownScore !== G.score) shownScore = Math.min(G.score, shownScore + Math.max(1, Math.ceil((G.score - shownScore) * 0.18)));
     setText(el.score, String(shownScore));
     setText(el.combo, G.combo > 1 && G.state === 'play' ? '×' + G.combo : '');
-    setText(el.best, G.comfort ? '–' : String(G.best));
+    setText(el.best, G.comfort || G.free ? '–' : String(G.best));
     var livesKey = G.comfort ? 'comfort' : String(G.lives);
     if (el.lives.getAttribute('data-k') !== livesKey) {
       el.lives.setAttribute('data-k', livesKey);
@@ -2469,6 +2736,8 @@
       o.cap = { x: 1 + Math.random() * (COLS - 2), y: 0.5 };
     } else if (G.mode === 'blocks') {
       m.oneupPending = true;
+    } else if (G.mode === 'runner') {
+      m.oneup = { c: laneX(rnd(LANES)), r: -1 };
     } else if (G.mode === 'mines') {
       var hid = [];
       Mines.each(m, function (x, c, r) { if (!x.open && !x.mine && !x.flag && !same(m.star, { c: c, r: r })) hid.push({ c: c, r: r }); });
@@ -2528,6 +2797,7 @@
     if (G.state !== 'play' || !m) return list;
     if (G.twist) list.push({ key: G.twist, label: TWIST_TAGS[G.twist], left: G.twistT, total: TWIST_MS, twist: true });
     if (G.mode === 'snake' && m.slowT > 0) list.push({ key: 'slow', label: 'SLOW MOTION', left: m.slowT, total: 5000 });
+    if (G.mode === 'runner' && m.shieldT > 0) list.push({ key: 'shield', label: 'SHIELD', left: m.shieldT, total: 6000 });
     if (G.mode === 'shooter' && m.spreadT > 0) list.push({ key: 'spread', label: 'SPREAD SHOT', left: m.spreadT, total: 7000 });
     if (G.mode === 'bricks' && m.balls && m.balls.length > 1) list.push({ key: 'multi', label: 'MULTIBALL ×' + m.balls.length, left: 1, total: 1 });
     if (G.mode === 'mines' && m.ping) list.push({ key: 'radar', label: 'RADAR', left: m.ping.t, total: 4500 });
